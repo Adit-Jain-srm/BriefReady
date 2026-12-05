@@ -18,9 +18,11 @@ Backend novel integration — Waves 0→3.
 ### Progress (2026-12-05)
 
 - Wave 0 + 1a: `73569ba` (pushed)
-- **Wave 1b COMPLETE:** first-class conflict ledger + gated Azure questions + multi-timeline extraction. Tests: 34 passing.
-- **Next:** Wave 2 — `/api/compare` drift + `/api/reply` + readiness score.
-- Frontend/Vercel deferred.
+- Wave 1b: `4e0493c` (pushed) — conflict ledger + gated questions
+- Wave 2: drift compare + reply reconciliation + readiness — see PROGRESS for commit after push
+- **Next:** Wave 2b — coverage ledger, open-vocab, quote-repair, invention audit
+- Frontend/Vercel deferred
+- Tests: 44 passing
 
 ### Active rules (recite)
 
@@ -34,7 +36,7 @@ Backend novel integration — Waves 0→3.
 
 - `src/core/` — pure analysis engine
 - `src/server/` — API use-cases, Azure, privacy
-- `src/app/` — UI shell (defer)
+- `src/app/` — UI shell (defer) + thin API routes
 - `tests/core/` — invariants and edge cases
 
 ## Firewall safeguards
@@ -44,3 +46,8 @@ Backend novel integration — Waves 0→3.
 3. Rules have final authority  
 4. Uncertainty defaults to Unclear  
 5. Confirmed-only brief (+ open conflicts stay TBC)  
+
+## Wave 2 APIs
+
+- `POST /api/compare` — `{ baseline, revised }` → drift report + both analyses (rules-only)
+- `POST /api/reply` — `{ analysis, answers?, reply_text?, choose_conflict? }` → reconciled analysis

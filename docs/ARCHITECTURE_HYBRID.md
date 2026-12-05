@@ -12,18 +12,19 @@ Azure OpenAI may propose requirements, categories, explanations and clarificatio
 4. **Uncertainty defaults to Unclear** — When evidence is insufficient or interpretation is ambiguous, never promote a claim to Confirmed.
 5. **Confirmed-only brief** — Only verified Confirmed requirements enter confirmed deliverables. Everything unresolved remains `To be confirmed`.
 
-### Implementation map (shipped skeleton)
+### Implementation map (current)
 
 | Safeguard | Code |
 |---|---|
-| Exact evidence + offsets | `src/lib/engine/verify-quote.ts` |
-| Semantic checks | `src/lib/engine/semantic.ts` |
-| Rules override Azure | `src/lib/engine/merge.ts` |
-| Uncertainty → Unclear | `merge.ts` + `semantic.ts` (Azure Confirmed demoted unless rules corroborate) |
-| Confirmed-only brief | `src/lib/engine/brief.ts` |
-| Azure proposer only | `src/lib/ai/*` + `src/app/api/analyze/route.ts` |
-| Orchestration | `src/lib/engine/analyze.ts` |
-| Invariant tests | `src/lib/engine/__tests__/firewall.test.ts` |
+| Exact evidence + offsets | `src/core/evidence/verify-quote.ts` |
+| Semantic checks | `src/core/semantic/` |
+| Rules override Azure | `src/core/merge.ts` |
+| Uncertainty → Unclear | merge + semantic (Azure Confirmed demoted unless rules corroborate) |
+| Confirmed-only brief | `src/core/artifacts/brief.ts` |
+| Azure proposer only | `src/server/providers/azure` + `src/app/api/analyze` |
+| Orchestration | `src/core/pipeline/analyze.ts` |
+| Drift / reply / readiness | `src/core/drift`, `src/core/reply`, `src/core/readiness` |
+| Invariant tests | `tests/core/*.test.ts` |
 
 ---
 
@@ -67,39 +68,31 @@ If Azure times out / errors → path B only, UI labels `"Rules-only analysis"`.
 
 ---
 
-## Module map (target)
+## Module map (current)
 
 ```
 src/
   app/
-    page.tsx                 # Capture + Analyse entry
-    review/page.tsx          # Ledger + evidence
-    brief/page.tsx           # Editable brief + checklist
-    questions/page.tsx       # Prioritised questions
-    compare/page.tsx         # Scope Drift (P1)
     api/analyze/route.ts     # Azure + engine orchestration
-    api/compare/route.ts
-  lib/
-    engine/
-      types.ts
-      verify-quote.ts        # quote-or-drop + offsets
-      extract-rules.ts       # deterministic extractors
-      vague.ts
-      negation.ts
-      conflicts.ts
-      missing.ts             # Scope Gap Radar categories
-      merge.ts               # rules override AI
-      brief.ts
-      questions.ts
-      drift.ts
-    ai/
-      azure.ts               # client, timeout, retry once
-      prompt.ts
-      schema.ts              # Zod for model JSON
-    privacy/
-      redact.ts
-    storage.ts
-    schemas.ts               # shared Zod domain models
+    api/compare/route.ts     # Scope drift (rules-only both sides)
+    api/reply/route.ts       # Quote-verified reply + conflict choice
+  core/                      # Pure engine (no Next/React)
+    domain/                  # Zod schemas + types
+    evidence/                # quote-or-drop + offsets
+    rules/                   # extractors, vague, lexicon
+    semantic/                # entailment, intent, injection
+    conflicts/               # first-class conflict ledger
+    merge.ts                 # rules override Azure
+    artifacts/               # brief, checklist, questions
+    drift/                   # claim-key compare
+    reply/                   # answer validation + re-analysis
+    readiness/               # impact-weighted gap score
+    pipeline/analyze.ts
+  server/
+    providers/azure/         # client, timeout, Zod proposal
+    privacy/redact.ts
+    usecases/                # analyze | compare | reply
+tests/core/                  # firewall + wave invariants
 ```
 
 ---
@@ -113,8 +106,8 @@ src/
 | Missing | Category or required slot never mentioned — **no fabricated quote** |
 | Excluded | Local negation with verified quote (first-class, Confirmed polarity=exclude) |
 
-**Provenance labels:** `rules` | `azure` | `azure+verified` | `manual`  
-Manual edits lose original quote unless user re-links evidence.
+**Provenance labels:** `rules` | `azure` | `azure+verified` | `manual` | `client_reply`  
+Manual / user-chosen conflict sides are not client evidence. Reply-accepted claims re-verify against the follow-up corpus.
 
 ---
 

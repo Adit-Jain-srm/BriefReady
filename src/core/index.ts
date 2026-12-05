@@ -13,3 +13,16 @@ export {
   buildConflictLedger,
   openConflictCategories,
 } from "./conflicts/ledger";
+export { compareAnalyses } from "./drift/compare";
+export type { DriftReport, DriftItem, DriftKind } from "./drift/compare";
+export {
+  applyReply,
+  chooseConflictSide,
+} from "./reply/apply";
+export type {
+  ApplyReplyInput,
+  ApplyReplyResult,
+  ReplyAnswer,
+} from "./reply/apply";
+export { scoreReadiness } from "./readiness/score";
+export type { ReadinessScore } from "./readiness/score";

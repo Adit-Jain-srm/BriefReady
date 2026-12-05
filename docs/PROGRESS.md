@@ -15,8 +15,8 @@
 |---|---|---|---|
 | 0 | `src/core` + `src/server` restructure, Zod result schema, merge/conflict harden, PII restore, thin analyze API | Complete | `73569ba` |
 | 1a | Evidence identity, entailment, injection quarantine, intent ontology | Complete | `73569ba` |
-| 1b | First-class conflict ledger + gated Azure questions + multi-match timelines | Complete | pending push |
-| 2 | Drift + reply APIs + readiness | Pending | — |
+| 1b | First-class conflict ledger + gated Azure questions + multi-match timelines | Complete | `4e0493c` |
+| 2 | Drift + reply APIs + readiness | Complete | (this push) |
 | 2b | Coverage ledger, open-vocab, quote-repair, invention audit | Pending | — |
 | 3 | Labelled eval harness | Pending | — |
 
@@ -42,6 +42,15 @@
 - P1 questions generated from open conflicts
 - Azure questions dropped unless they address an open Missing/Unclear/Conflict category
 - Timeline extractor matches all `by <date>` occurrences (not only the first)
+
+## Wave 2 deliverables
+
+- `scoreReadiness` — impact-weighted gap coverage → `not_ready` / `needs_clarification` / `ready_to_plan`
+- `compareAnalyses` — claim-key drift (added/removed/changed/clarified/conflicted/unchanged) + readiness before/after
+- `applyReply` — vague/empty/type-incompatible answers rejected; accepted answers re-analysed with `client_reply` provenance
+- `chooseConflictSide` — `chosen_by_user` + `manual` provenance (not client evidence)
+- APIs: `POST /api/compare`, `POST /api/reply`
+- Tests: `tests/core/drift-reply-readiness.test.ts` (edge: empty gaps, vague, budget-on-timeline, unknown id, invalid side)
 
 ## Test commands
 
