@@ -3,7 +3,13 @@
  * Only verified Confirmed requirements enter confirmed deliverables.
  */
 
-import type { BriefSection, ChecklistItem, Requirement } from "@/core/domain";
+import type {
+  BriefSection,
+  ChecklistItem,
+  Conflict,
+  Requirement,
+} from "@/core/domain";
+import { openConflictCategories } from "@/core/conflicts/ledger";
 
 const SECTION_DEFS: Array<{
   id: string;
@@ -42,8 +48,15 @@ const SECTION_DEFS: Array<{
   },
 ];
 
-export function buildBrief(requirements: Requirement[]): BriefSection[] {
+export function buildBrief(
+  requirements: Requirement[],
+  conflicts: Conflict[] = [],
+): BriefSection[] {
+  const blocked = openConflictCategories(conflicts);
+
   return SECTION_DEFS.map((def) => {
+    const sectionBlocked = def.categories.some((c) => blocked.has(c));
+
     const confirmed = requirements.filter(
       (r) =>
         r.status === "confirmed" &&
@@ -54,6 +67,25 @@ export function buildBrief(requirements: Requirement[]): BriefSection[] {
       (r) =>
         r.status === "excluded" && def.categories.includes(r.category),
     );
+
+    if (sectionBlocked) {
+      const openNotes = conflicts
+        .filter(
+          (c) =>
+            c.resolution === "open" && def.categories.includes(c.category),
+        )
+        .map((c) => `- Open conflict (${c.family}): ${c.explanation}`);
+      return {
+        id: def.id,
+        heading: def.heading,
+        body:
+          openNotes.length > 0
+            ? ["To be confirmed", ...openNotes].join("\n")
+            : "To be confirmed",
+        status: "to_be_confirmed" as const,
+        related_requirement_ids: [],
+      };
+    }
 
     if (!confirmed.length && !excluded.length) {
       return {

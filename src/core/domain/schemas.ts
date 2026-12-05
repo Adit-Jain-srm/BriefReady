@@ -105,6 +105,27 @@ export const gapRadarCellSchema = z.object({
   note: z.string(),
 });
 
+export const conflictSideSchema = z.object({
+  requirement_id: z.string(),
+  title: z.string(),
+  claim_key: z.string(),
+  source_quote: z.string(),
+  source_start: z.number().int().nullable(),
+  source_end: z.number().int().nullable(),
+  polarity: polaritySchema,
+  status: requirementStatusSchema,
+});
+
+export const conflictSchema = z.object({
+  id: z.string(),
+  family: z.string(),
+  category: requirementCategorySchema,
+  resolution: z.enum(["open", "chosen_by_user", "confirmed_by_client"]),
+  sides: z.array(conflictSideSchema).min(2),
+  explanation: z.string(),
+  chosen_side_index: z.number().int().nullable(),
+});
+
 export const analysisMetaSchema = z.object({
   mode: z.enum(["hybrid", "rules-only"]),
   azure_attempted: z.boolean(),
@@ -112,6 +133,7 @@ export const analysisMetaSchema = z.object({
   azure_error: z.string().nullable(),
   dropped_unverified: z.number().int(),
   demoted_to_unclear: z.number().int(),
+  open_conflicts: z.number().int(),
   input_length: z.number().int(),
   analysed_at: z.string(),
 });
@@ -119,6 +141,7 @@ export const analysisMetaSchema = z.object({
 export const analysisResultSchema = z.object({
   original_request: z.string(),
   requirements: z.array(requirementSchema),
+  conflicts: z.array(conflictSchema),
   ambiguities: z.array(ambiguityHitSchema),
   gaps: z.array(gapRadarCellSchema),
   questions: z.array(clarificationQuestionSchema),

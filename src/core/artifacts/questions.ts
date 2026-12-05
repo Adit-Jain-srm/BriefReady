@@ -2,6 +2,7 @@ import { GAP_CATEGORIES } from "@/core/rules/lexicon";
 import type {
   AmbiguityHit,
   ClarificationQuestion,
+  Conflict,
   Requirement,
   RequirementCategory,
 } from "@/core/domain";
@@ -15,9 +16,36 @@ const DEFAULT_QUESTIONS: Partial<
   ]),
 );
 
+function openIds(requirements: Requirement[], conflicts: Conflict[]): Set<string> {
+  const ids = new Set<string>();
+  for (const r of requirements) {
+    if (r.status === "unclear" || r.status === "missing") ids.add(r.id);
+  }
+  for (const c of conflicts) {
+    if (c.resolution === "open") {
+      for (const s of c.sides) ids.add(s.requirement_id);
+    }
+  }
+  return ids;
+}
+
+function openCategories(
+  requirements: Requirement[],
+  conflicts: Conflict[],
+): Set<RequirementCategory> {
+  const cats = new Set<RequirementCategory>();
+  for (const r of requirements) {
+    if (r.status === "unclear" || r.status === "missing") cats.add(r.category);
+  }
+  for (const c of conflicts) {
+    if (c.resolution === "open") cats.add(c.category);
+  }
+  return cats;
+}
+
 /**
- * Build prioritised clarification questions from Missing, Unclear, exclusions conflicts, and ambiguities.
- * Azure-suggested questions may be appended if they address unresolved ledger items (caller merges).
+ * Build prioritised clarification questions.
+ * Azure questions are kept only when they address an open Missing/Unclear/Conflict.
  */
 export function buildQuestions(
   requirements: Requirement[],
@@ -28,9 +56,12 @@ export function buildQuestions(
     addresses?: string;
     category?: RequirementCategory;
   }>,
+  conflicts: Conflict[] = [],
 ): ClarificationQuestion[] {
   const out: ClarificationQuestion[] = [];
   const seen = new Set<string>();
+  const unresolvedIds = openIds(requirements, conflicts);
+  const unresolvedCats = openCategories(requirements, conflicts);
 
   const add = (q: ClarificationQuestion) => {
     const key = q.question.toLowerCase().trim();
@@ -38,6 +69,20 @@ export function buildQuestions(
     seen.add(key);
     out.push(q);
   };
+
+  for (const c of conflicts) {
+    if (c.resolution !== "open") continue;
+    const labels = c.sides.map((s) => `"${s.title}"`).join(" vs ");
+    add({
+      id: `q-${out.length + 1}`,
+      priority: 1,
+      question: `Which is correct for ${c.family}: ${labels}?`,
+      addresses: c.explanation,
+      category: c.category,
+      related_requirement_ids: c.sides.map((s) => s.requirement_id),
+      editable: true,
+    });
+  }
 
   for (const r of requirements) {
     if (r.status !== "unclear" && r.status !== "missing") continue;
@@ -70,17 +115,44 @@ export function buildQuestions(
     });
   }
 
-  // Azure questions: only keep if they look like clarifications (never invent Confirmed facts)
   if (azureQuestions?.length) {
     for (const aq of azureQuestions) {
       if (!aq.question?.trim()) continue;
+      const cat = aq.category;
+      const addressesOpenCategory = cat ? unresolvedCats.has(cat) : false;
+      const addressesText = (aq.addresses ?? "").toLowerCase();
+      const addressesOpenId = [...unresolvedIds].some((id) =>
+        addressesText.includes(id.toLowerCase()),
+      );
+      const addressesOpenTitle = requirements.some(
+        (r) =>
+          unresolvedIds.has(r.id) &&
+          addressesText.includes(r.title.toLowerCase()),
+      );
+
+      // Gate: must map to an unresolved category or open item
+      if (!addressesOpenCategory && !addressesOpenId && !addressesOpenTitle) {
+        if (!cat && unresolvedCats.size === 0) continue;
+        if (!cat) continue;
+        continue;
+      }
+
+      const related = requirements
+        .filter(
+          (r) =>
+            unresolvedIds.has(r.id) &&
+            (cat ? r.category === cat : true),
+        )
+        .map((r) => r.id)
+        .slice(0, 5);
+
       add({
         id: `q-${out.length + 1}`,
         priority: aq.priority ?? 2,
         question: aq.question.trim(),
         addresses: aq.addresses ?? "Azure-suggested clarification",
-        category: aq.category ?? "other",
-        related_requirement_ids: [],
+        category: cat ?? "other",
+        related_requirement_ids: related,
         editable: true,
       });
     }
@@ -91,6 +163,5 @@ export function buildQuestions(
     q.id = `q-${String(i + 1).padStart(3, "0")}`;
   });
 
-  // Cap at 12 for usability; keep highest priority
   return out.slice(0, 12);
 }

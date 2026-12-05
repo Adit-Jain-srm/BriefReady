@@ -17,29 +17,30 @@ Backend novel integration — Waves 0→3.
 
 ### Progress (2026-12-05)
 
-- **Wave 0 + 1a CLOSED** — restructure, harden, evidence identity, entailment, injection, intent. Tests: 30 passing.
-- **Next wave:** 1b First-class conflict ledger + gated Azure questions.
+- Wave 0 + 1a: `73569ba` (pushed)
+- **Wave 1b COMPLETE:** first-class conflict ledger + gated Azure questions + multi-timeline extraction. Tests: 34 passing.
+- **Next:** Wave 2 — `/api/compare` drift + `/api/reply` + readiness score.
 - Frontend/Vercel deferred.
 
 ### Active rules (recite)
 
 1. Azure proposes; engine decides; user controls  
 2. No independent Azure Confirmed  
-3. Verbatim quotes + offsets for Confirmed/Unclear/Excluded  
-4. Backend-only this phase  
+3. Verbatim quotes + offsets; open conflicts block brief sections  
+4. Azure questions must address open gaps  
 5. Wave gate: test → docs → review → commit → push  
 
 ## Target layout
 
-- `src/core/` — pure analysis engine (no Next/React)
-- `src/server/` — API use-cases, Azure provider, privacy
-- `src/app/` — UI shell (defer changes)
+- `src/core/` — pure analysis engine
+- `src/server/` — API use-cases, Azure, privacy
+- `src/app/` — UI shell (defer)
 - `tests/core/` — invariants and edge cases
 
 ## Firewall safeguards
 
 1. Exact evidence verification  
-2. Semantic consistency (negation, hedge, conflict, context)  
+2. Semantic consistency  
 3. Rules have final authority  
 4. Uncertainty defaults to Unclear  
-5. Confirmed-only brief  
+5. Confirmed-only brief (+ open conflicts stay TBC)  

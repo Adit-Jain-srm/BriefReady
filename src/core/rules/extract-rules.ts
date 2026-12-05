@@ -89,21 +89,26 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   ];
 
   for (const { re, title } of datePatterns) {
-    const m = re.exec(source);
-    if (!m) continue;
-    const verified = verifyExactQuote(source, m[0]);
-    if (!verified.ok) continue;
-    pushUnique(out, {
-      title: title(m),
-      category: "timeline",
-      proposed_status: "confirmed",
-      source_quote: verified.span.quote,
-      explanation: "Concrete timeline language found.",
-      missing_details: [],
-      provenance: "rules",
-      polarity: "include",
-      claim_key: `timeline:${verified.span.quote.toLowerCase()}`,
-    });
+    const flags = re.flags.includes("g") ? re.flags : `${re.flags}g`;
+    const global = new RegExp(re.source, flags);
+    let m: RegExpExecArray | null;
+    while ((m = global.exec(source)) !== null) {
+      const verified = verifyExactQuote(source, m[0], {
+        preferNear: m.index,
+      });
+      if (!verified.ok) continue;
+      pushUnique(out, {
+        title: title(m),
+        category: "timeline",
+        proposed_status: "confirmed",
+        source_quote: verified.span.quote,
+        explanation: "Concrete timeline language found.",
+        missing_details: [],
+        provenance: "rules",
+        polarity: "include",
+        claim_key: `timeline:${verified.span.quote.toLowerCase()}`,
+      });
+    }
   }
 
   // Urgency without date → unclear (rules authority)

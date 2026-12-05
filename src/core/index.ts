@@ -9,3 +9,7 @@ export { buildBrief, buildChecklist, briefToPlainText } from "./artifacts/brief"
 export { detectVagueTerms } from "./rules/vague";
 export { extractRuleCandidates } from "./rules/extract-rules";
 export { mergeAndVerify } from "./merge";
+export {
+  buildConflictLedger,
+  openConflictCategories,
+} from "./conflicts/ledger";

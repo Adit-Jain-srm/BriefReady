@@ -6,12 +6,17 @@ import {
 } from "@/core/domain";
 import { buildBrief, buildChecklist } from "@/core/artifacts/brief";
 import { buildQuestions } from "@/core/artifacts/questions";
+import { buildConflictLedger } from "@/core/conflicts/ledger";
 import { buildGapsAndMissing } from "@/core/gaps/missing";
 import { mergeAndVerify } from "@/core/merge";
 import { extractRuleCandidates } from "@/core/rules/extract-rules";
 import { detectVagueTerms } from "@/core/rules/vague";
 
-export { analyzeInputSchema, MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/core/domain";
+export {
+  analyzeInputSchema,
+  MAX_REQUEST_CHARS,
+  MIN_REQUEST_CHARS,
+} from "@/core/domain";
 
 export interface AnalyzeOptions {
   azureProposal?: AzureProposal | null;
@@ -70,12 +75,14 @@ export function analyzeRequest(
     r.id = `req-${String(i + 1).padStart(3, "0")}`;
   });
 
+  const conflicts = buildConflictLedger(requirements);
   const questions = buildQuestions(
     requirements,
     ambiguities,
     options.azureProposal?.questions,
+    conflicts,
   );
-  const brief = buildBrief(requirements);
+  const brief = buildBrief(requirements, conflicts);
   const checklist = buildChecklist(requirements);
 
   const mode = options.mode ?? (options.azureOk ? "hybrid" : "rules-only");
@@ -83,6 +90,7 @@ export function analyzeRequest(
   return {
     original_request: request,
     requirements,
+    conflicts,
     ambiguities,
     gaps,
     questions,
@@ -95,6 +103,7 @@ export function analyzeRequest(
       azure_error: options.azureError ?? null,
       dropped_unverified: stats.dropped_unverified,
       demoted_to_unclear: stats.demoted_to_unclear,
+      open_conflicts: conflicts.filter((c) => c.resolution === "open").length,
       input_length: request.length,
       analysed_at: new Date().toISOString(),
     },

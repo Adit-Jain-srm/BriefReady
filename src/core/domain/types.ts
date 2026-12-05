@@ -109,6 +109,33 @@ export interface GapRadarCell {
   note: string;
 }
 
+export type ConflictResolution =
+  | "open"
+  | "chosen_by_user"
+  | "confirmed_by_client";
+
+export interface ConflictSide {
+  requirement_id: string;
+  title: string;
+  claim_key: string;
+  source_quote: string;
+  source_start: number | null;
+  source_end: number | null;
+  polarity: Polarity;
+  status: RequirementStatus;
+}
+
+export interface Conflict {
+  id: string;
+  family: string;
+  category: RequirementCategory;
+  resolution: ConflictResolution;
+  sides: ConflictSide[];
+  explanation: string;
+  /** Index into sides when resolution is chosen_by_user or confirmed_by_client. */
+  chosen_side_index: number | null;
+}
+
 export interface AnalysisMeta {
   mode: "hybrid" | "rules-only";
   azure_attempted: boolean;
@@ -116,6 +143,7 @@ export interface AnalysisMeta {
   azure_error: string | null;
   dropped_unverified: number;
   demoted_to_unclear: number;
+  open_conflicts: number;
   input_length: number;
   analysed_at: string;
 }
@@ -123,6 +151,7 @@ export interface AnalysisMeta {
 export interface AnalysisResult {
   original_request: string;
   requirements: Requirement[];
+  conflicts: Conflict[];
   ambiguities: AmbiguityHit[];
   gaps: GapRadarCell[];
   questions: ClarificationQuestion[];
