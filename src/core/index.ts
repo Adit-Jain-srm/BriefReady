@@ -38,3 +38,49 @@ export type {
   InventionAuditItem,
   InventionVerdict,
 } from "./artifacts/invention-audit";
+export { analyzeImpact } from "./impact/analyze";
+export type {
+  ImpactChangedClaim,
+  ImpactReport,
+  ImpactRiskCode,
+  ImpactRiskFlag,
+  ImpactSeverity,
+} from "./impact/analyze";
+export {
+  canonicalizeConfirmedScope,
+  hashCanonical,
+} from "./snapshot/canonicalize";
+export {
+  buildDependencyGraph,
+  detectCycles,
+  topoOrder,
+} from "./dependencies/graph";
+export type {
+  DecisionEdge,
+  DecisionEdgeKind,
+  DecisionNode,
+  DecisionNodeKind,
+  DecisionNodeStatus,
+  DependencyGraph,
+} from "./dependencies/graph";
+export { optimizeClarifications } from "./clarification/optimize";
+export type { ClarificationPlan } from "./clarification/optimize";
+export { buildAcceptanceCriteria } from "./acceptance/build";
+export type {
+  AcceptanceCriterion,
+  AcceptanceCriterionStatus,
+} from "./acceptance/build";
+export { buildWorkPack } from "./work-pack/build";
+export type { WorkPack, WorkTask } from "./work-pack/build";
+export { buildClientMessage } from "./compose/message";
+export type { ClientMessage } from "./compose/message";
+export { buildExportDocument } from "./export/document";
+export type {
+  BuildExportDocumentOptions,
+  ExportBlockNode,
+  ExportDocument,
+  ExportListItemNode,
+  ExportListNode,
+  ExportParagraphNode,
+  ExportSectionNode,
+} from "./export/document";

@@ -1,0 +1,232 @@
+"use client";
+
+import { CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { StatusBadge } from "@/components/StatusBadge";
+import {
+  MAX_REQUEST_CHARS,
+  MIN_REQUEST_CHARS,
+} from "@/lib/engine";
+import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
+import { cn } from "@/lib/utils";
+import { useWorkspace } from "../WorkspaceStore";
+
+export function AnalyseStage() {
+  const { state, dispatch, analyse, setStage } = useWorkspace();
+  const { request, result, loading, error, activeReq } = state;
+  const len = request.trim().length;
+  const tooShort = len > 0 && len < MIN_REQUEST_CHARS;
+  const tooLong = len > MAX_REQUEST_CHARS;
+  const invented =
+    result?.invention_audit.summary.invented ?? 0;
+  const unused = result?.coverage.unused.length ?? 0;
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section className="flex flex-col gap-3">
+        <div className="flex items-end justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold tracking-tight">
+              Capture request
+            </h2>
+            <p className="text-sm text-muted">
+              Paste one project request. Original wording stays the evidence
+              source.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className="min-h-11 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+              onClick={() =>
+                dispatch({ type: "SET_REQUEST", request: SAMPLE_REQUEST })
+              }
+            >
+              Sample
+            </button>
+            <button
+              type="button"
+              className="min-h-11 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+              onClick={() =>
+                dispatch({ type: "SET_REQUEST", request: SAMPLE_DETAILED })
+              }
+            >
+              Detailed
+            </button>
+          </div>
+        </div>
+
+        <textarea
+          value={request}
+          onChange={(e) =>
+            dispatch({ type: "SET_REQUEST", request: e.target.value })
+          }
+          placeholder="Paste the client email or chat request…"
+          rows={12}
+          className="w-full resize-y border border-line bg-surface p-4 text-sm leading-relaxed outline-none placeholder:text-muted/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          aria-label="Project request"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p
+            className={cn(
+              "text-xs tabular-nums text-muted",
+              (tooShort || tooLong) && "text-ink",
+            )}
+          >
+            {len.toLocaleString()} / {MAX_REQUEST_CHARS.toLocaleString()} chars
+            {tooShort ? ` · min ${MIN_REQUEST_CHARS}` : ""}
+          </p>
+          <button
+            type="button"
+            disabled={loading || len < MIN_REQUEST_CHARS || tooLong}
+            onClick={() => void analyse()}
+            className="inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper transition enabled:hover:opacity-90 enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {loading ? (
+              <>
+                <CircleNotch size={18} className="animate-spin" />
+                Analysing…
+              </>
+            ) : (
+              <>Analyse request</>
+            )}
+          </button>
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="flex items-start gap-2 border border-line bg-surface p-3 text-sm"
+          >
+            <WarningCircle size={18} className="mt-0.5 shrink-0" />
+            {error}
+          </p>
+        )}
+      </section>
+
+      <section className="flex min-h-[24rem] flex-col gap-3">
+        {!result ? (
+          <div className="flex flex-1 items-center justify-center border border-dashed border-line p-8 text-center text-sm text-muted">
+            Run analysis to see the evidence ledger, gaps, readiness and
+            coverage.
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+              <span className="border border-line px-2 py-1 uppercase tracking-[0.12em]">
+                {result.meta.mode}
+              </span>
+              <span className="border border-line px-2 py-1">
+                Readiness {result.readiness.score} · {result.readiness.band}
+              </span>
+              {result.meta.azure_attempted && !result.meta.azure_ok && (
+                <span>Azure unavailable — rules-only</span>
+              )}
+              {invented > 0 && (
+                <span className="text-ink">
+                  Invention audit: {invented} invented line
+                  {invented === 1 ? "" : "s"}
+                </span>
+              )}
+              {unused > 0 && (
+                <span>
+                  {unused} unused clause{unused === 1 ? "" : "s"}
+                </span>
+              )}
+            </div>
+
+            {result.conflicts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setStage("resolve")}
+                className="flex min-h-11 items-start gap-2 border border-ink bg-surface p-3 text-left text-sm transition hover:bg-ink hover:text-paper"
+              >
+                <WarningCircle size={18} className="mt-0.5 shrink-0" />
+                <span>
+                  {result.conflicts.length} open conflict
+                  {result.conflicts.length === 1 ? "" : "s"} — resolve in
+                  Resolve
+                </span>
+              </button>
+            )}
+
+            <div className="space-y-2 overflow-y-auto max-h-[50vh] pr-1">
+              <h3 className="text-sm font-semibold">Requirement ledger</h3>
+              {result.requirements.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => dispatch({ type: "SET_ACTIVE_REQ", req: r })}
+                  className={cn(
+                    "w-full border border-line bg-surface p-3 text-left transition hover:border-ink",
+                    activeReq?.id === r.id && "border-ink",
+                  )}
+                >
+                  <div className="mb-1.5 flex flex-wrap items-center gap-2">
+                    <StatusBadge status={r.status} />
+                    <span className="text-[11px] uppercase tracking-[0.12em] text-muted">
+                      {r.category}
+                    </span>
+                    <span className="text-[11px] text-muted">{r.provenance}</span>
+                  </div>
+                  <p className="font-medium">{r.title}</p>
+                  <p className="mt-1 text-sm text-muted">{r.explanation}</p>
+                  {r.source_quote ? (
+                    <p className="mt-2 font-mono text-[12px] text-ink/80">
+                      “{r.source_quote}”
+                      {r.source_start != null && (
+                        <span className="text-muted">
+                          {" "}
+                          [{r.source_start}:{r.source_end}]
+                        </span>
+                      )}
+                    </p>
+                  ) : (
+                    <p className="mt-2 text-xs text-muted">
+                      No source quote (Missing)
+                    </p>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <h3 className="mb-2 text-sm font-semibold">Gap radar</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {result.gaps.map((g) => (
+                  <div key={g.category} className="border border-line bg-surface p-3">
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <p className="text-sm font-medium">{g.label}</p>
+                      <StatusBadge
+                        status={
+                          g.coverage === "confirmed"
+                            ? "confirmed"
+                            : g.coverage === "excluded"
+                              ? "excluded"
+                              : g.coverage === "unclear"
+                                ? "unclear"
+                                : "missing"
+                        }
+                      />
+                    </div>
+                    <p className="text-xs text-muted">{g.note}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {unused > 0 && (
+              <div className="border border-line p-3 text-sm">
+                <p className="font-medium">Unused clauses</p>
+                <p className="mt-1 text-muted">
+                  Recovery pass available in a later wave — {unused} clause
+                  {unused === 1 ? "" : "s"} not yet linked to requirements.
+                </p>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

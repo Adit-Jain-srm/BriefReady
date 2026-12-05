@@ -1,5 +1,6 @@
-import { Workspace } from "@/components/Workspace";
+import { redirect } from "next/navigation";
 
+/** Interim until F2 landing film — send judges into the product workspace. */
 export default function Home() {
-  return <Workspace />;
+  redirect("/app?stage=analyse");
 }
