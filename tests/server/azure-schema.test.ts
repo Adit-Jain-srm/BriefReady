@@ -39,4 +39,39 @@ describe("azureProposalSchema", () => {
     });
     expect(parsed.questions?.[0]?.question).toBe("How many pages?");
   });
+
+  it("coerces excluded/included polarity synonyms", () => {
+    const parsed = azureProposalSchema.parse({
+      candidates: [
+        {
+          title: "No e-commerce",
+          category: "feature",
+          proposed_status: "unclear",
+          source_quote: "No e-commerce",
+          explanation: "Client rejected shop",
+          polarity: "excluded",
+        },
+        {
+          title: "Contact form",
+          category: "feature",
+          proposed_status: "confirmed",
+          source_quote: "contact form",
+          explanation: "",
+          polarity: "INCLUDED",
+        },
+        {
+          title: "Junk polarity",
+          category: "other",
+          proposed_status: "unclear",
+          source_quote: "photos",
+          explanation: "",
+          polarity: "maybe",
+        },
+      ],
+    });
+    expect(parsed.candidates[0]?.polarity).toBe("exclude");
+    expect(parsed.candidates[0]?.proposed_status).toBe("excluded");
+    expect(parsed.candidates[1]?.polarity).toBe("include");
+    expect(parsed.candidates[2]?.polarity).toBeUndefined();
+  });
 });
