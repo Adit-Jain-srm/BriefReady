@@ -13,17 +13,17 @@
 
 ## Active plan
 
-Backend novel integration — Waves 0→3.
+Backend novel integration — Waves 0→3 **complete**.
 
 ### Progress (2026-12-05)
 
 - Wave 0 + 1a: `73569ba`
 - Wave 1b: `4e0493c`
-- Wave 2: `1468305` — drift + reply + readiness
-- Wave 2b: coverage ledger + open-vocab + quote-repair + invention audit — see PROGRESS after push
-- **Next:** Wave 3 — labelled eval fixtures + `npm run eval`
-- Frontend/Vercel deferred
-- Tests: 54 passing
+- Wave 2: `1468305`
+- Wave 2b: `75042c8`
+- Wave 3: labelled eval harness — see PROGRESS after push
+- Frontend/Vercel still deferred
+- Gate: `npm test` + `npm run eval` + `npm run typecheck` + `npm run build`
 
 ### Active rules (recite)
 
@@ -33,13 +33,13 @@ Backend novel integration — Waves 0→3.
 4. Azure questions must address open gaps  
 5. Wave gate: test → docs → review → commit → push  
 
-## Target layout
+## Layout
 
 - `src/core/` — pure analysis engine
 - `src/server/` — API use-cases, Azure, privacy
 - `src/app/` — UI shell (defer) + thin API routes
-- `tests/core/` — invariants and edge cases
-- `src/evals/` — Wave 3 labelled harness (next)
+- `src/evals/` — labelled fixtures + harness
+- `tests/core/` + `tests/evals/` — invariants
 
 ## Firewall safeguards
 
@@ -49,13 +49,8 @@ Backend novel integration — Waves 0→3.
 4. Uncertainty defaults to Unclear  
 5. Confirmed-only brief (+ open conflicts stay TBC)  
 
-## Wave 2 APIs
+## APIs
 
-- `POST /api/compare` — `{ baseline, revised }` → drift report + both analyses (rules-only)
-- `POST /api/reply` — `{ analysis, answers?, reply_text?, choose_conflict? }` → reconciled analysis
-
-## Wave 2b result fields
-
-- `coverage` — meaningful unused clauses
-- `invention_audit` — brief lines: backed / partial / invented / contradictory / placeholder
-- `meta.quote_repair_*` — bounded Azure quote-repair stats
+- `POST /api/analyze`
+- `POST /api/compare`
+- `POST /api/reply`

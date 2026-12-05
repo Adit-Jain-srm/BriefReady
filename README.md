@@ -53,7 +53,8 @@ Without Azure credentials the app runs in **rules-only** mode.
 |---|---|
 | `npm run dev` | Local development |
 | `npm run build` | Production build |
-| `npm test` | Engine firewall tests |
+| `npm test` | Engine + eval harness tests |
+| `npm run eval` | Labelled adversarial eval fixtures only |
 | `npm run typecheck` | TypeScript |
 
 ## Disclosure

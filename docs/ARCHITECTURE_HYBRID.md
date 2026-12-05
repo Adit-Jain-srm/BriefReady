@@ -97,7 +97,11 @@ src/
     providers/azure/         # client, timeout, quote-repair, Zod proposal
     privacy/redact.ts
     usecases/                # analyze | compare | reply
+  evals/
+    cases/                   # labelled adversarial fixtures
+    assert.ts / run.ts       # precision harness (`npm run eval`)
 tests/core/                  # firewall + wave invariants
+tests/evals/                 # harness green-gate
 ```
 
 ---
