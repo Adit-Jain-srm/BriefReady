@@ -9,7 +9,16 @@
 5. Atomic git commit + push
 6. Only then start the next wave
 
-## Wave status
+## Submission plan v2.1
+
+| Wave | Scope | Status | Commit |
+|---|---|---|---|
+| F0 | PRODUCT/DESIGN/MOTION_THESIS, ESLint Reference ignore, draft v2 + v1 migration | Complete | pending push |
+| F1 | WorkspaceStore + stage rail + /app + compare/reply wire | Complete | pending push |
+| R3-1 | Impact on compare response | Complete (with F1) | pending push |
+| F2–F6 / R3 / X* | See plan | Pending | — |
+
+## Backend wave status (complete)
 
 | Wave | Scope | Status | Commit |
 |---|---|---|---|

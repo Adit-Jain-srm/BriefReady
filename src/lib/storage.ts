@@ -1,37 +1,168 @@
-import type { AnalysisResult } from "@/lib/engine";
+import { z } from "zod";
+import { analysisResultSchema } from "@/core/domain/schemas";
 
-const KEY = "briefready:draft:v1";
+export const DRAFT_KEY_V1 = "briefready:draft:v1";
+export const DRAFT_KEY_V2 = "briefready:draft:v2";
+export const CEREMONY_REQUEST_KEY = "briefready:ceremony:request";
 
+export const workspaceStageSchema = z.enum([
+  "analyse",
+  "protect",
+  "resolve",
+  "brief",
+]);
+
+export type WorkspaceStage = z.infer<typeof workspaceStageSchema>;
+
+export const scopeSnapshotSchema = z.object({
+  hash: z.string().min(1),
+  createdAt: z.string().min(1),
+  claimKeys: z.array(z.string()),
+});
+
+export type ScopeSnapshot = z.infer<typeof scopeSnapshotSchema>;
+
+export const draftV2Schema = z.object({
+  version: z.literal(2),
+  request: z.string(),
+  result: analysisResultSchema.nullable(),
+  stage: workspaceStageSchema,
+  protectBaseline: z.string().default(""),
+  protectRevision: z.string().default(""),
+  briefEdits: z.record(z.string(), z.string()).default({}),
+  checklistDone: z.record(z.string(), z.boolean()).default({}),
+  snapshot: scopeSnapshotSchema.nullable().default(null),
+  updatedAt: z.string(),
+});
+
+export type DraftV2 = z.infer<typeof draftV2Schema>;
+
+/** @deprecated Use DraftV2 — kept for migration typing */
 export interface DraftState {
   request: string;
-  result: AnalysisResult | null;
+  result: z.infer<typeof analysisResultSchema> | null;
   updatedAt: string;
 }
 
-export function loadDraft(): DraftState | null {
+export type SaveDraftResult = { ok: true } | { ok: false; reason: "quota" | "private" };
+
+function emptyDraft(partial?: Partial<DraftV2>): DraftV2 {
+  return draftV2Schema.parse({
+    version: 2,
+    request: "",
+    result: null,
+    stage: "analyse",
+    protectBaseline: "",
+    protectRevision: "",
+    briefEdits: {},
+    checklistDone: {},
+    snapshot: null,
+    updatedAt: new Date().toISOString(),
+    ...partial,
+  });
+}
+
+export function parseDraftV2(raw: unknown): DraftV2 | null {
+  const parsed = draftV2Schema.safeParse(raw);
+  return parsed.success ? parsed.data : null;
+}
+
+export function migrateV1ToV2(raw: unknown): DraftV2 | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v1 = raw as Record<string, unknown>;
+  if (typeof v1.request !== "string") return null;
+
+  let result = null;
+  if (v1.result != null) {
+    const r = analysisResultSchema.safeParse(v1.result);
+    if (!r.success) return null;
+    result = r.data;
+  }
+
+  return emptyDraft({
+    request: v1.request,
+    result,
+    updatedAt:
+      typeof v1.updatedAt === "string" ? v1.updatedAt : new Date().toISOString(),
+  });
+}
+
+/**
+ * Load draft from localStorage. Migrates v1 → v2 once, then removes v1.
+ * Invalid / corrupt JSON returns null (caller should toast).
+ */
+export function loadDraft(): DraftV2 | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(KEY);
-    if (!raw) return null;
-    return JSON.parse(raw) as DraftState;
+    const v2raw = localStorage.getItem(DRAFT_KEY_V2);
+    if (v2raw) {
+      const parsed = parseDraftV2(JSON.parse(v2raw));
+      return parsed;
+    }
+
+    const v1raw = localStorage.getItem(DRAFT_KEY_V1);
+    if (!v1raw) return null;
+
+    const migrated = migrateV1ToV2(JSON.parse(v1raw));
+    if (!migrated) return null;
+
+    const saved = saveDraft(migrated);
+    if (saved.ok) {
+      try {
+        localStorage.removeItem(DRAFT_KEY_V1);
+      } catch {
+        // ignore
+      }
+    }
+    return migrated;
   } catch {
     return null;
   }
 }
 
-export function saveDraft(draft: DraftState): void {
-  if (typeof window === "undefined") return;
+export function saveDraft(draft: DraftV2): SaveDraftResult {
+  if (typeof window === "undefined") return { ok: true };
   try {
-    localStorage.setItem(KEY, JSON.stringify(draft));
-  } catch {
-    // quota / private mode — ignore
+    const normalized = draftV2Schema.parse({ ...draft, version: 2 });
+    localStorage.setItem(DRAFT_KEY_V2, JSON.stringify(normalized));
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    if (/quota/i.test(message)) return { ok: false, reason: "quota" };
+    return { ok: false, reason: "private" };
   }
 }
 
 export function clearDraft(): void {
   if (typeof window === "undefined") return;
   try {
-    localStorage.removeItem(KEY);
+    localStorage.removeItem(DRAFT_KEY_V2);
+    localStorage.removeItem(DRAFT_KEY_V1);
+  } catch {
+    // ignore
+  }
+}
+
+export function createEmptyDraft(): DraftV2 {
+  return emptyDraft();
+}
+
+export function takeCeremonyRequest(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const value = sessionStorage.getItem(CEREMONY_REQUEST_KEY);
+    if (value == null) return null;
+    sessionStorage.removeItem(CEREMONY_REQUEST_KEY);
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+export function setCeremonyRequest(request: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(CEREMONY_REQUEST_KEY, request);
   } catch {
     // ignore
   }

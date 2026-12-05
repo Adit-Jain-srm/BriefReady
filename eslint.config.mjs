@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Study corpus — not part of the product lint surface
+    "Reference/**",
+    // Agent skill installs — not product source
+    ".cursor/**",
   ]),
 ]);
 
