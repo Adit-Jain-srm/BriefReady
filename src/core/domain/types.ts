@@ -187,6 +187,14 @@ export interface InventionAuditReport {
   summary: Record<InventionVerdict, number>;
 }
 
+export interface ReadinessScore {
+  score: number;
+  band: "not_ready" | "needs_clarification" | "ready_to_plan";
+  confirmed_weight: number;
+  total_weight: number;
+  open_labels: string[];
+}
+
 export interface AnalysisResult {
   original_request: string;
   requirements: Requirement[];
@@ -198,6 +206,7 @@ export interface AnalysisResult {
   checklist: ChecklistItem[];
   coverage: CoverageReport;
   invention_audit: InventionAuditReport;
+  readiness: ReadinessScore;
   meta: AnalysisMeta;
 }
 

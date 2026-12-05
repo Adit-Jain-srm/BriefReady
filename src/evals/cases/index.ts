@@ -104,7 +104,8 @@ export const EVAL_CASES: EvalCase[] = [
       must_have_claims: [
         { claim_key: "feature:contact-form", status: "confirmed" },
       ],
-      must_not_confirm: [],
+      // If a WordPress/blog claim is extracted from the current-state clause, it must not Confirm
+      must_not_confirm: ["feature:open:wordpress-blog", "deliverable:wordpress-blog"],
       enforce_quote_invariant: true,
     },
   },

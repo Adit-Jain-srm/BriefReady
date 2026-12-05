@@ -128,6 +128,34 @@ export function runEvalCase(c: EvalCase): {
     }
   }
 
+  // Extra current-state guard: no Confirmed claim whose quote sits only in "already have" clause
+  if (c.tags?.includes("current_state")) {
+    for (const r of analysis.requirements) {
+      if (r.status !== "confirmed" || r.source_start == null) continue;
+      const window = analysis.original_request.slice(
+        Math.max(0, r.source_start - 40),
+        Math.min(analysis.original_request.length, (r.source_end ?? r.source_start) + 40),
+      );
+      if (
+        /\balready have\b/i.test(window) &&
+        /wordpress|blog/i.test(r.title + r.source_quote)
+      ) {
+        failures.push({
+          case_id: c.id,
+          check: "current_state_not_confirmed",
+          detail: `Confirmed ${r.claim_key} appears tied to current-state wording`,
+        });
+      }
+    }
+    if (!analysis.readiness) {
+      failures.push({
+        case_id: c.id,
+        check: "readiness_present",
+        detail: "AnalysisResult must include readiness",
+      });
+    }
+  }
+
   if (c.expect.min_open_conflicts != null) {
     const open = analysis.conflicts.filter((x) => x.resolution === "open")
       .length;

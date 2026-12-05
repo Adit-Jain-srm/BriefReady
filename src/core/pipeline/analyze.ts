@@ -11,6 +11,7 @@ import { buildConflictLedger } from "@/core/conflicts/ledger";
 import { buildCoverageLedger } from "@/core/coverage/ledger";
 import { buildGapsAndMissing } from "@/core/gaps/missing";
 import { mergeAndVerify } from "@/core/merge";
+import { scoreReadiness } from "@/core/readiness/score";
 import { extractRuleCandidates } from "@/core/rules/extract-rules";
 import { detectVagueTerms } from "@/core/rules/vague";
 
@@ -90,6 +91,7 @@ export function analyzeRequest(
   const checklist = buildChecklist(requirements);
   const coverage = buildCoverageLedger(request, requirements);
   const invention_audit = auditBriefInvention(brief, requirements);
+  const readiness = scoreReadiness(gaps);
 
   const mode = options.mode ?? (options.azureOk ? "hybrid" : "rules-only");
 
@@ -104,6 +106,7 @@ export function analyzeRequest(
     checklist,
     coverage,
     invention_audit,
+    readiness,
     meta: {
       mode,
       azure_attempted: options.azureAttempted ?? false,

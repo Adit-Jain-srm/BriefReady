@@ -112,11 +112,24 @@ export function buildBrief(
   });
 }
 
+const CHECKLIST_CONFIRMED_CATEGORIES = new Set([
+  "deliverable",
+  "feature",
+  "pages",
+]);
+
 export function buildChecklist(requirements: Requirement[]): ChecklistItem[] {
   const items: ChecklistItem[] = [];
 
+  // Plan Wave 1 #3: confirmed checklist scope = deliverables/features (pages included)
   for (const r of requirements) {
-    if (r.status === "confirmed" && r.polarity === "include") {
+    if (
+      r.status === "confirmed" &&
+      r.polarity === "include" &&
+      CHECKLIST_CONFIRMED_CATEGORIES.has(r.category) &&
+      r.intent !== "current_state" &&
+      r.intent !== "preference"
+    ) {
       items.push({
         id: `chk-${r.id}`,
         label: r.title,

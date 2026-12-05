@@ -31,6 +31,22 @@
 
 See git history `73569ba` … `75042c8` for Waves 0–2b deliverables (firewall, conflicts, drift/reply, coverage/audit).
 
+## Post-wave self-review (plan audit)
+
+Against `.cursor/plans/backend_novel_integration_28f46f03.plan.md` — closed gaps:
+
+- `readiness` now on every `AnalysisResult` (pipeline Wave 1 / item 11)
+- Confirmed checklist limited to deliverable/feature/pages (not timeline/budget)
+- Compare + reply responses Zod-validated at use-case boundary
+- `tests/api/routes.test.ts` route/use-case contracts added
+- Current-state eval strengthened (no Confirmed WordPress/blog from "already have")
+
+Accepted deviations (not defects):
+
+- Routes live under `src/app/api/*` (Next thin adapters) rather than `src/server/api/*`
+- Temporary `@/lib/engine` re-export retained for UI compatibility
+- Rules extract runs inside `analyzeRequest` after Azure returns (sequential, not parallel) — correctness OK, latency optimization deferred
+
 ## Test commands
 
 ```bash

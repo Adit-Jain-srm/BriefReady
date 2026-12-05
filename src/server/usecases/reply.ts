@@ -28,6 +28,31 @@ const replyInputSchema = z.object({
     .optional(),
 });
 
+const applyReplyResultSchema = z.object({
+  analysis: analysisResultSchema,
+  applied: z.array(
+    z.object({
+      question_id: z.string(),
+      ok: z.boolean(),
+      reason: z.string(),
+    }),
+  ),
+  readiness_before: z.object({
+    score: z.number(),
+    band: z.string(),
+    confirmed_weight: z.number(),
+    total_weight: z.number(),
+    open_labels: z.array(z.string()),
+  }),
+  readiness_after: z.object({
+    score: z.number(),
+    band: z.string(),
+    confirmed_weight: z.number(),
+    total_weight: z.number(),
+    open_labels: z.array(z.string()),
+  }),
+});
+
 export type ReplyUseCaseResult =
   | {
       ok: true;
@@ -62,10 +87,26 @@ export async function runReply(body: unknown): Promise<ReplyUseCaseResult> {
         answers: parsed.data.answers,
         reply_text: parsed.data.reply_text,
       });
-      return { ok: true, result };
+      const validated = applyReplyResultSchema.safeParse(result);
+      if (!validated.success) {
+        return {
+          ok: false,
+          status: 500,
+          error: "Reply produced an invalid result shape",
+        };
+      }
+      return { ok: true, result: validated.data as ApplyReplyResult };
     }
 
-    return { ok: true, result: { analysis } };
+    const analysisOk = analysisResultSchema.safeParse(analysis);
+    if (!analysisOk.success) {
+      return {
+        ok: false,
+        status: 500,
+        error: "Reply produced an invalid analysis shape",
+      };
+    }
+    return { ok: true, result: { analysis: analysisOk.data } };
   } catch (err) {
     return {
       ok: false,

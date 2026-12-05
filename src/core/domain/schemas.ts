@@ -184,6 +184,14 @@ export const inventionAuditReportSchema = z.object({
   }),
 });
 
+export const readinessScoreSchema = z.object({
+  score: z.number().int().min(0).max(100),
+  band: z.enum(["not_ready", "needs_clarification", "ready_to_plan"]),
+  confirmed_weight: z.number(),
+  total_weight: z.number(),
+  open_labels: z.array(z.string()),
+});
+
 export const analysisResultSchema = z.object({
   original_request: z.string(),
   requirements: z.array(requirementSchema),
@@ -195,6 +203,7 @@ export const analysisResultSchema = z.object({
   checklist: z.array(checklistItemSchema),
   coverage: coverageReportSchema,
   invention_audit: inventionAuditReportSchema,
+  readiness: readinessScoreSchema,
   meta: analysisMetaSchema,
 });
 

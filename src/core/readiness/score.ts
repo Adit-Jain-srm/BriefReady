@@ -2,7 +2,9 @@
  * Impact-weighted readiness on the fixed gap taxonomy (not dynamic finding counts).
  */
 
-import type { GapRadarCell } from "@/core/domain";
+import type { GapRadarCell, ReadinessScore } from "@/core/domain";
+
+export type { ReadinessScore };
 
 const WEIGHT: Record<GapRadarCell["coverage"], number> = {
   confirmed: 3,
@@ -24,14 +26,6 @@ const IMPACT: Record<string, number> = {
   design: 1,
   audience: 1,
 };
-
-export interface ReadinessScore {
-  score: number;
-  band: "not_ready" | "needs_clarification" | "ready_to_plan";
-  confirmed_weight: number;
-  total_weight: number;
-  open_labels: string[];
-}
 
 export function scoreReadiness(gaps: GapRadarCell[]): ReadinessScore {
   let confirmed = 0;
