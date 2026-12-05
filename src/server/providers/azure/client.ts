@@ -79,7 +79,12 @@ async function callOnce(
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Azure OpenAI HTTP ${res.status}: ${body.slice(0, 200)}`);
+    const safe = body
+      .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[redacted]")
+      .replace(/\bsk-[A-Za-z0-9_-]+\b/g, "[redacted]")
+      .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted]")
+      .slice(0, 120);
+    throw new Error(`Azure OpenAI HTTP ${res.status}: ${safe}`);
   }
 
   const data = (await res.json()) as {

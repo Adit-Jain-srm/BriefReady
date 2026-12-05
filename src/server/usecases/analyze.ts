@@ -63,9 +63,8 @@ export async function runAnalyze(
       const repair = await repairFailedQuotes(redacted, azureResult.proposal);
       quoteRepairAttempted = repair.attempted;
       quoteRepairFixed = repair.fixed;
-      if (repair.error && !azureError) {
-        azureError = repair.error;
-      }
+      // Repair failures stay on quote_repair_* meta; do not paint a successful
+      // Azure proposal as azure_error.
       azureProposal = restorePiiDeep(repair.proposal, map);
     } else {
       azureError = azureResult.error;

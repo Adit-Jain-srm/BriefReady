@@ -224,7 +224,7 @@ export function chooseConflictSide(
     });
   }
 
-  return {
+  const next = {
     ...analysis,
     requirements,
     conflicts,
@@ -233,4 +233,7 @@ export function chooseConflictSide(
       open_conflicts: conflicts.filter((c) => c.resolution === "open").length,
     },
   };
+  // Keep readiness in sync when only a conflict side is chosen (no re-analysis).
+  next.readiness = scoreReadiness(next.gaps);
+  return next;
 }

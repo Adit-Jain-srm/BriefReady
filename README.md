@@ -2,61 +2,145 @@
 
 **From vague requests to verified expectations.**
 
-Project Scope Clarification and Intelligence Platform for freelancers and small teams. Paste one client request, extract evidence-linked requirements, surface gaps and ambiguities, then edit and copy a project brief.
+Project scope clarification for freelancers and small teams. Paste a client request → extract evidence-linked requirements → surface gaps, conflicts, and questions → edit and copy a brief. Assumptions never become Confirmed without verbatim source evidence.
 
-## Architecture principle
+```
+Azure proposes → verification engine decides → user retains final control
+```
 
-> Azure proposes. The verification engine decides. The user retains final control.
+---
 
-Azure OpenAI may propose requirements, categories, explanations and clarification questions. It **never independently establishes Confirmed**.
+## Architecture
 
-### Safeguards
+```mermaid
+flowchart LR
+  UI["Next.js UI"] --> API["Route handlers"]
+  API --> UC["server/usecases"]
+  UC --> PRIV["PII redact / restore"]
+  UC --> AZ["Azure OpenAI<br/>proposer"]
+  UC --> CORE["src/core<br/>pure engine"]
+  AZ --> CORE
+  CORE --> OUT["Ledger · gaps · conflicts<br/>questions · brief · readiness"]
+  EVAL["evals + Vitest"] -.-> CORE
+```
 
-1. **Exact evidence** — Confirmed / Unclear items require a verbatim `source_quote` with validated character offsets.
-2. **Semantic consistency** — Negation, hedging, contradictions and context are checked after quote match.
-3. **Rules authority** — Deterministic rules override Azure for Missing, Unclear and exclusions.
-4. **Uncertainty → Unclear** — Ambiguous evidence is never promoted to Confirmed.
-5. **Confirmed-only brief** — Unresolved fields remain `To be confirmed`.
-
-## Stack
-
-- Next.js · React · TypeScript
-- Tailwind CSS
-- Zod validation
-- Azure OpenAI (optional; rules-only fallback)
-- Browser `localStorage` drafts
-- Vitest for engine invariants
-
-## Layout
-
-| Path | Role |
+| Layer | Responsibility |
 |---|---|
-| `src/core/` | Pure analysis engine (no Next/React) |
-| `src/server/` | API use-cases, Azure provider, privacy |
-| `src/app/` | UI shell |
-| `tests/core/` | Firewall and domain invariants |
+| `src/app` | UI shell + thin `POST` adapters |
+| `src/server` | Use-cases, Azure transport, privacy |
+| `src/core` | Deterministic analysis (no Next/React) |
+| `src/evals` | Labelled adversarial fixtures |
+| `tests/` | Firewall, API contracts, eval gate |
+
+---
+
+## Analysis pipeline
+
+```mermaid
+flowchart TD
+  IN["Client request"] --> VAL["Zod validate"]
+  VAL --> RED["PII redact for Azure"]
+  RED --> AZ["Azure candidates<br/>optional + quote-repair"]
+  RED --> RULES["Rules extractors<br/>lexicon + open-vocab"]
+  AZ --> REST["Restore PII into proposal"]
+  REST --> MERGE["Merge + firewall"]
+  RULES --> MERGE
+  MERGE --> EV["Quote-or-drop · offsets<br/>entailment · injection mask"]
+  EV --> SEM["Semantic · intent · negation"]
+  SEM --> CF["Conflict ledger"]
+  CF --> ART["Gaps · questions · brief<br/>checklist · readiness"]
+  ART --> AUD["Coverage ledger<br/>invention audit"]
+  AUD --> RES["AnalysisResult"]
+```
+
+If Azure is missing, times out, or fails: **rules-only** path still returns a full result.
+
+### Firewall
+
+| Rule | Effect |
+|---|---|
+| Exact evidence | Confirmed / Unclear / Excluded require verbatim `source_quote` + offsets |
+| Entailment | Stolen quotes with invented titles demote or drop |
+| Rules authority | Rules override Azure on Missing / Unclear / Excluded |
+| Uncertainty | Ambiguous evidence stays Unclear — never auto-Confirmed |
+| Confirmed-only brief | Open conflicts and unresolved fields stay `To be confirmed` |
+
+---
+
+## API
+
+| Route | Purpose |
+|---|---|
+| `POST /api/analyze` | Full hybrid analysis |
+| `POST /api/compare` | Scope drift: baseline vs revised |
+| `POST /api/reply` | Quote-verified answer apply + conflict choice |
+
+```mermaid
+flowchart LR
+  A["/api/analyze"] --> L["Requirement ledger"]
+  C["/api/compare"] --> D["Drift report<br/>added / removed / changed"]
+  R["/api/reply"] --> L
+  L --> B["Brief + checklist"]
+  L --> Q["Gated questions"]
+  L --> S["Readiness score"]
+```
+
+---
+
+## Repository map
+
+```
+src/
+  core/       domain · evidence · rules · semantic · merge
+              conflicts · gaps · artifacts · drift · reply
+              readiness · coverage · pipeline
+  server/     usecases · providers/azure · privacy
+  app/api/    analyze · compare · reply
+  evals/      labelled cases + harness
+tests/
+  core/       firewall + wave invariants
+  api/        use-case contracts
+  evals/      eval green-gate
+```
+
+---
 
 ## Setup
 
 ```bash
 npm install
 cp .env.example .env.local
-# Fill AZURE_OPENAI_* if you have a deployment
 npm run dev
 ```
 
-Without Azure credentials the app runs in **rules-only** mode.
-
-## Scripts
-
-| Command | Purpose |
+| Variable | Notes |
 |---|---|
-| `npm run dev` | Local development |
-| `npm run build` | Production build |
-| `npm test` | Engine + eval harness tests |
-| `npm run eval` | Labelled adversarial eval fixtures only |
-| `npm run typecheck` | TypeScript |
+| `AZURE_OPENAI_API_KEY` | Required for hybrid mode |
+| `AZURE_OPENAI_BASE_URL` or `AZURE_OPENAI_ENDPOINT` | Foundry / OpenAI-compatible v1 root |
+| `AZURE_OPENAI_DEPLOYMENT` | Chat deployment / model name |
+| `BRIEFREADY_FORCE_RULES=1` | Force rules-only (skip Azure) |
+
+No credentials → rules-only. Keys never ship to the client.
+
+---
+
+## Verify
+
+```bash
+npm test          # unit + contracts + evals in suite
+npm run eval      # labelled adversarial fixtures
+npm run typecheck
+npm run build
+```
+
+---
+
+## Stack
+
+Next.js 16 · React 19 · TypeScript · Tailwind · Zod · Azure OpenAI (optional) · Vitest · `localStorage` drafts
+
+---
 
 ## Disclosure
 
-Built for CodeCrafters India 2026. Significant AI coding assistance was used during development. The product uses Azure OpenAI for candidate proposals only; confirmation is deterministic.
+CodeCrafters India 2026. Significant AI coding assistance was used. Azure OpenAI proposes candidates only; confirmation is deterministic verification.

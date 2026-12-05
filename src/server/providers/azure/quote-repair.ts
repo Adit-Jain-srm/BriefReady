@@ -111,6 +111,7 @@ export async function repairFailedQuotes(
         attempted: true,
         failed_before: failed.length,
         fixed: 0,
+        // Status only — do not echo provider body into client-facing meta.
         error: `Quote repair HTTP ${res.status}`,
       };
     }

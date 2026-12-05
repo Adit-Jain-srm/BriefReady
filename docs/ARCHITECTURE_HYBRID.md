@@ -1,16 +1,16 @@
-# BriefReady Hybrid Architecture (Round 2)
+# BriefReady hybrid architecture (Round 2)
 
-**Architecture principle:** Azure proposes. The verification engine decides. The user retains final control.
+Azure proposes. The verification engine decides. The user keeps final control.
 
-Azure OpenAI may propose requirements, categories, explanations and clarification questions. It must **never independently establish a requirement as Confirmed**.
+Azure OpenAI may propose requirements, categories, explanations, and clarification questions. It must never independently establish Confirmed.
 
 ## Locked safeguards (2026-12-05)
 
-1. **Exact evidence verification** — Every Confirmed or Unclear item must have a `source_quote` that exists verbatim in the original request, with validated character offsets.
-2. **Semantic consistency** — A matching quote alone is insufficient. Check negations, contradictions, hedging and context before accepting the classification.
-3. **Rules have final authority** — Deterministic rules override Azure's classifications, particularly for Missing, Unclear and explicitly excluded requirements.
-4. **Uncertainty defaults to Unclear** — When evidence is insufficient or interpretation is ambiguous, never promote a claim to Confirmed.
-5. **Confirmed-only brief** — Only verified Confirmed requirements enter confirmed deliverables. Everything unresolved remains `To be confirmed`.
+1. Exact evidence verification: every Confirmed or Unclear item needs a `source_quote` that exists verbatim in the original request, with validated character offsets.
+2. Semantic consistency: a matching quote is not enough. Check negations, contradictions, hedging, and context before accepting the classification.
+3. Rules have final authority: deterministic rules override Azure for Missing, Unclear, and explicitly excluded requirements.
+4. Uncertainty defaults to Unclear: when evidence is thin or interpretation is ambiguous, do not promote to Confirmed.
+5. Confirmed-only brief: only verified Confirmed requirements enter confirmed deliverables. Everything unresolved stays `To be confirmed`.
 
 ### Implementation map (current)
 
@@ -18,7 +18,7 @@ Azure OpenAI may propose requirements, categories, explanations and clarificatio
 |---|---|
 | Exact evidence + offsets | `src/core/evidence/verify-quote.ts` |
 | Semantic checks | `src/core/semantic/` |
-| Rules override Azure | `src/core/merge.ts` |
+| Rules override Azure | `src/core/merge/` |
 | Uncertainty → Unclear | merge + semantic (Azure Confirmed demoted unless rules corroborate) |
 | Confirmed-only brief | `src/core/artifacts/brief.ts` |
 | Azure proposer only | `src/server/providers/azure` + `src/app/api/analyze` |
@@ -38,21 +38,20 @@ Azure OpenAI may propose requirements, categories, explanations and clarificatio
 Paste request
   → validate (Zod: non-empty, max length)
   → optional PII redact (placeholders)
-  → PARALLEL:
-       A) Azure OpenAI structured candidates
-       B) Deterministic regex / dictionary extractors
+  → Azure OpenAI structured candidates (optional)
+  → deterministic regex / dictionary extractors (always)
+  → restore PII into Azure titles/explanations before merge
   → merge candidates
   → quote-or-drop verifier (exact substring + offsets)
   → vague-word split (Confirmed noun / Unclear modifier)
   → negation + conflict ledger
   → Missing categories from fixed Scope Gap Radar
-  → artefacts:
-       ledger | gap radar | questions | brief | checklist
+  → artefacts: ledger | gap radar | questions | brief | checklist | readiness | coverage | invention audit
   → restore PII for display
   → localStorage draft
 ```
 
-If Azure times out / errors → path B only, UI labels `"Rules-only analysis"`.
+Rules extract currently runs inside `analyzeRequest` after the Azure call returns. If Azure times out or errors, the UI path is rules-only analysis.
 
 ---
 
@@ -64,11 +63,11 @@ If Azure times out / errors → path B only, UI labels `"Rules-only analysis"`.
 | UI | Tailwind + shadcn/ui · monochrome |
 | Validation | Zod |
 | AI | Azure OpenAI Chat Completions · structured JSON |
-| Engine | `src/lib/engine/*` pure functions |
-| Diff | Requirement-level compare + text diff |
+| Engine | `src/core/*` pure functions |
+| Diff | Requirement-level compare |
 | Persist | `localStorage` |
-| Deploy | Vercel |
-| Tests | Vitest (engine invariants) · Playwright smoke |
+| Deploy | Vercel (deferred this phase) |
+| Tests | Vitest (engine invariants + evals) |
 
 ---
 
@@ -86,7 +85,7 @@ src/
     rules/                   # extractors, vague, lexicon
     semantic/                # entailment, intent, injection
     conflicts/               # first-class conflict ledger
-    merge.ts                 # rules override Azure
+    merge/                   # rules override Azure
     artifacts/               # brief, checklist, questions
     drift/                   # claim-key compare
     reply/                   # answer validation + re-analysis
@@ -99,9 +98,10 @@ src/
     usecases/                # analyze | compare | reply
   evals/
     cases/                   # labelled adversarial fixtures
-    assert.ts / run.ts       # precision harness (`npm run eval`)
+    assert.ts / run.ts       # harness (`npm run eval`)
 tests/core/                  # firewall + wave invariants
 tests/evals/                 # harness green-gate
+tests/api/                   # use-case contracts
 ```
 
 ---
@@ -112,33 +112,34 @@ tests/evals/                 # harness green-gate
 |---|---|
 | Confirmed | Verified quote ⊆ source AND claim is concrete AND not hedged/conflicting AND not vague-dependent |
 | Unclear | Verified quote but ambiguous / hedged / conflict / subjective modifier |
-| Missing | Category or required slot never mentioned — **no fabricated quote** |
+| Missing | Category or required slot never mentioned — no fabricated quote |
 | Excluded | Local negation with verified quote (first-class, Confirmed polarity=exclude) |
 
-**Provenance labels:** `rules` | `azure` | `azure+verified` | `manual` | `client_reply`  
+Provenance labels: `rules` | `azure` | `azure+verified` | `manual` | `client_reply`
+
 Manual / user-chosen conflict sides are not client evidence. Reply-accepted claims re-verify against the follow-up corpus.
 
 ---
 
 ## Scope Gap Radar categories (fixed)
 
-Aligned to product direction + Chxhat 11:
+Aligned to product direction (Chxhat-style 11 categories):
 
-1. Deliverables and pages  
-2. Features and functionality  
-3. Timeline and deadlines  
-4. Content and assets  
-5. Responsibilities  
-6. Technical constraints  
-7. Budget  
-8. Acceptance criteria / definition of done  
-9. Design / brand direction  
-10. Audience  
+1. Deliverables and pages
+2. Features and functionality
+3. Timeline and deadlines
+4. Content and assets
+5. Responsibilities
+6. Technical constraints
+7. Budget
+8. Acceptance criteria / definition of done
+9. Design / brand direction
+10. Audience
 11. Hosting / maintenance (optional Round 2 if time)
 
 ---
 
-## Assumption Firewall (pseudocode)
+## Assumption firewall (pseudocode)
 
 ```
 for candidate in rules ∪ azure:
@@ -166,12 +167,12 @@ Allowed:
 
 Forbidden:
 
-- Confirmed without verified quote  
-- Inventing pages/budgets/dates not in source  
-- Sending unredacted PII  
-- Navigating away / emailing client  
+- Confirmed without verified quote
+- Inventing pages, budgets, or dates not in source
+- Sending unredacted PII
+- Navigating away / emailing the client
 
-Env (Vercel):
+Env:
 
 ```
 AZURE_OPENAI_ENDPOINT=
@@ -180,11 +181,11 @@ AZURE_OPENAI_DEPLOYMENT=
 AZURE_OPENAI_API_VERSION=
 ```
 
-Never expose keys to the client. All Azure calls via Route Handlers.
+Never expose keys to the client. All Azure calls go through route handlers.
 
 ---
 
 ## Landing vs workspace motion
 
-- **Landing:** award-page-motion thesis (clarity from fog); monochrome; one Analyse ceremony.  
-- **Workspace:** no scroll film; focus evidence, edit, copy; `prefers-reduced-motion` respected everywhere.
+- Landing: short monochrome motion; one Analyse action. Clarity-from-fog metaphor is fine here.
+- Workspace: no scroll film. Focus on evidence, edit, and copy. Respect `prefers-reduced-motion`.
