@@ -18,7 +18,7 @@
 | 1b | First-class conflict ledger + gated Azure questions + multi-match timelines | Complete | `4e0493c` |
 | 2 | Drift + reply APIs + readiness | Complete | `1468305` |
 | 2b | Coverage ledger, open-vocab, quote-repair, invention audit | Complete | `75042c8` |
-| 3 | Labelled eval harness | Complete | (this push) |
+| 3 | Labelled eval harness | Complete | `710b0d5` |
 
 ## Wave 3 deliverables
 

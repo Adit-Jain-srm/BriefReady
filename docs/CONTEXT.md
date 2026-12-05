@@ -21,7 +21,7 @@ Backend novel integration — Waves 0→3 **complete**.
 - Wave 1b: `4e0493c`
 - Wave 2: `1468305`
 - Wave 2b: `75042c8`
-- Wave 3: labelled eval harness — see PROGRESS after push
+- Wave 3: `710b0d5` — labelled eval harness (`npm run eval`)
 - Frontend/Vercel still deferred
 - Gate: `npm test` + `npm run eval` + `npm run typecheck` + `npm run build`
 
