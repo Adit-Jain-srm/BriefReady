@@ -14,6 +14,10 @@ const COORD_LIST =
 const STOP =
   /^(a|an|the|and|or|also|just|only|simple|modern|basic|nice|good|some|any|our|your|their|this|that|to|for|of|in|on|at|by|from|into|as|be|is|are|will|can|should|please)$/i;
 
+/** Form-field tokens that appear inside "(name, email, message)" — not features. */
+const FIELD_TOKEN =
+  /^(name|email|e-mail|message|phone|address|subject|password|username|title|body|file|files|company|website)$/i;
+
 const KNOWN_FEATURE_RES = FEATURE_PATTERNS.map((f) => f.pattern);
 
 function alreadyKnownFeature(phrase: string): boolean {
@@ -23,18 +27,30 @@ function alreadyKnownFeature(phrase: string): boolean {
   });
 }
 
+function isNegatedCue(source: string, matchIndex: number): boolean {
+  const before = source.slice(Math.max(0, matchIndex - 28), matchIndex);
+  return /\b(do\s+not|don't|dont|does\s+not|without|excluding|exclude|never)\b/i.test(
+    before,
+  );
+}
+
 function splitCoordinatedItems(chunk: string): string[] {
-  // Drop trailing filler after the list
-  const cleaned = chunk
+  // Strip parenthetical enumerations so "(name, email, message)" never splits.
+  const withoutParens = chunk.replace(/\([^)]*\)/g, " ");
+  const cleaned = withoutParens
     .replace(/\b(by|before|after|within|under|for|with a budget|asap)\b.*$/i, "")
     .trim();
 
-  const parts = cleaned
+  return cleaned
     .split(/\s*(?:,|\band\b|\bor\b)\s*/i)
     .map((p) => p.replace(/^[\s\-–—:]+|[\s\.]+$/g, "").trim())
-    .filter((p) => p.length >= 3 && p.length <= 60 && !STOP.test(p));
-
-  return parts;
+    .filter((p) => {
+      if (p.length < 3 || p.length > 60) return false;
+      if (STOP.test(p) || FIELD_TOKEN.test(p)) return false;
+      // Broken spans from bad splits: "message) that emails…"
+      if (/^[)\]]/.test(p) || /\(/.test(p) || /\)/.test(p)) return false;
+      return true;
+    });
 }
 
 function slug(s: string): string {
@@ -58,10 +74,10 @@ export function extractOpenVocabCandidates(
   let m: RegExpExecArray | null;
   while ((m = re.exec(source)) !== null) {
     const listChunk = m[1] ?? "";
+    const negated = isNegatedCue(source, m.index);
     const items = splitCoordinatedItems(listChunk);
     for (const item of items) {
       if (alreadyKnownFeature(item)) continue;
-      // Prefer the exact substring occurrence nearest this match
       const verified = verifyExactQuote(source, item, {
         preferNear: m.index,
       });
@@ -74,13 +90,16 @@ export function extractOpenVocabCandidates(
       out.push({
         title: item.replace(/\b\w/g, (c) => c.toUpperCase()),
         category: "feature",
-        proposed_status: "confirmed",
+        proposed_status: negated ? "excluded" : "confirmed",
         source_quote: verified.span.quote,
-        explanation:
-          "Open-vocabulary extraction from coordinated include/with list (rules fallback).",
-        missing_details: ["Confirm scope and acceptance criteria for this item"],
+        explanation: negated
+          ? "Open-vocabulary exclusion from a negated include/with list (rules fallback)."
+          : "Open-vocabulary extraction from coordinated include/with list (rules fallback).",
+        missing_details: negated
+          ? []
+          : ["Confirm scope and acceptance criteria for this item"],
         provenance: "rules",
-        polarity: "include",
+        polarity: negated ? "exclude" : "include",
         claim_key: key,
         intent: "feature",
       });

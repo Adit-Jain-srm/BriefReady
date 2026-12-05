@@ -28,6 +28,53 @@ function isSingleValuedFamily(family: string): boolean {
   return family === "timeline" || family === "budget" || family === "pages";
 }
 
+function normalizeBudgetAmount(text: string): string | null {
+  const match =
+    /\$?\s*([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text) ??
+    /\b([\d,]+(?:\.\d+)?)\s*(?:usd|dollars|inr|rupees)\b/i.exec(text);
+  if (!match) return null;
+  let value = Number.parseFloat(match[1]!.replace(/,/g, ""));
+  if (!Number.isFinite(value)) return null;
+  if (match[2]) value *= 1000;
+  return String(value);
+}
+
+function singleValuedConflict(
+  family: string,
+  includes: Requirement[],
+): boolean {
+  if (family === "budget") {
+    const amounts = new Set(
+      includes
+        .map((item) =>
+          normalizeBudgetAmount(`${item.source_quote} ${item.title}`),
+        )
+        .filter((value): value is string => value != null),
+    );
+    // Same dollar figure restated with different titles is not a conflict.
+    if (amounts.size <= 1) return false;
+    return true;
+  }
+
+  if (family === "pages") {
+    const counts = new Set(
+      includes
+        .map((item) => {
+          const match = /\b(\d+)\s*(?:pages?|screens?)\b/i.exec(
+            `${item.source_quote} ${item.title}`,
+          );
+          return match?.[1] ?? null;
+        })
+        .filter((value): value is string => value != null),
+    );
+    if (counts.size <= 1) return false;
+    return true;
+  }
+
+  const titles = new Set(includes.map((i) => i.title.toLowerCase().trim()));
+  return titles.size > 1;
+}
+
 /**
  * Build conflict records from requirements that collide on a family.
  * Call after merge demotion so sides reflect Unclear/Excluded statuses.
@@ -57,19 +104,21 @@ export function buildConflictLedger(requirements: Requirement[]): Conflict[] {
 
     let conflicted = false;
     let explanation = "";
+    let sides = list;
 
     if (includes.length && excludes.length) {
       conflicted = true;
       explanation =
         "Include and exclude statements conflict; client confirmation required.";
-    } else if (isSingleValuedFamily(family)) {
-      const titles = new Set(
-        includes.map((i) => i.title.toLowerCase().trim()),
-      );
-      if (titles.size > 1) {
-        conflicted = true;
-        explanation = `Multiple conflicting ${family} values were stated.`;
-      }
+      // Only the colliding polarities — drop unrelated same-family noise.
+      sides = [...includes, ...excludes];
+    } else if (
+      isSingleValuedFamily(family) &&
+      singleValuedConflict(family, includes)
+    ) {
+      conflicted = true;
+      explanation = `Multiple conflicting ${family} values were stated.`;
+      sides = includes;
     }
 
     if (!conflicted) continue;
@@ -81,7 +130,7 @@ export function buildConflictLedger(requirements: Requirement[]): Conflict[] {
       family,
       category,
       resolution: "open",
-      sides: list.map(toSide),
+      sides: sides.map(toSide),
       explanation,
       chosen_side_index: null,
     });

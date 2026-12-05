@@ -32,6 +32,7 @@ export {
 } from "./coverage/ledger";
 export type { CoverageReport, CoverageSpan } from "./coverage/ledger";
 export { extractOpenVocabCandidates } from "./rules/open-vocab";
+export { conflictFamily } from "./semantic";
 export { auditBriefInvention } from "./artifacts/invention-audit";
 export type {
   InventionAuditReport,

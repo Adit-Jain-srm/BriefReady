@@ -121,6 +121,11 @@ export function conflictFamily(claimKey: string): string {
   if (head === "timeline" || head === "budget" || head === "pages") {
     return head;
   }
+  // feature:open:email must NOT collapse to feature:open — that falsely
+  // pits every open-vocab include against every open-vocab exclude.
+  if (parts[1] === "open" && parts.length >= 3) {
+    return `${parts[0]}:open:${parts[2]}`;
+  }
   // feature:contact-form → feature:contact-form (entity-level)
   if (parts.length >= 2) return `${parts[0]}:${parts[1]}`;
   return head;

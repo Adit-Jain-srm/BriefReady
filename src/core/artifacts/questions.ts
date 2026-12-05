@@ -84,8 +84,39 @@ export function buildQuestions(
     });
   }
 
+  const confirmed = requirements.filter((r) => r.status === "confirmed");
+  const coveredByConfirmed = (r: Requirement): boolean => {
+    if (!r.source_quote) return false;
+    const quote = r.source_quote.toLowerCase();
+    return confirmed.some((c) => {
+      const confirmedQuote = c.source_quote.toLowerCase();
+      if (!confirmedQuote) return false;
+      if (c.category !== r.category && c.category !== "deliverable") {
+        return false;
+      }
+      return (
+        confirmedQuote === quote ||
+        confirmedQuote.includes(quote) ||
+        quote.includes(confirmedQuote)
+      );
+    });
+  };
+
+  const askedCategories = new Set<RequirementCategory>();
+
   for (const r of requirements) {
     if (r.status !== "unclear" && r.status !== "missing") continue;
+    // Skip Azure/rules restatements already covered by a Confirmed peer.
+    if (r.status === "unclear" && coveredByConfirmed(r)) continue;
+    // One template clarifying question per feature/deliverable category.
+    if (
+      r.status === "unclear" &&
+      (r.category === "feature" || r.category === "deliverable") &&
+      askedCategories.has(r.category)
+    ) {
+      continue;
+    }
+
     const template = DEFAULT_QUESTIONS[r.category];
     const question =
       r.status === "unclear" && r.source_quote
@@ -101,6 +132,7 @@ export function buildQuestions(
       related_requirement_ids: [r.id],
       editable: true,
     });
+    askedCategories.add(r.category);
   }
 
   for (const amb of ambiguities) {

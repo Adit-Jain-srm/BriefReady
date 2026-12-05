@@ -222,6 +222,15 @@ export function mergeAndVerify(
     if (r) ruleReqs.push(r);
   }
 
+  const quotesRelated = (a: string, b: string): boolean => {
+    const left = a.toLowerCase().trim();
+    const right = b.toLowerCase().trim();
+    if (!left || !right) return false;
+    if (left === right) return true;
+    if (left.includes(right) || right.includes(left)) return true;
+    return false;
+  };
+
   const azureReqs: Requirement[] = [];
   for (const c of azureCandidates) {
     const r = process({ ...c, provenance: "azure" });
@@ -231,6 +240,17 @@ export function mergeAndVerify(
       r.status = "unclear";
       r.explanation = `${r.explanation} Held as Unclear until rules corroborate (Azure cannot independently Confirm).`;
       stats.demoted_to_unclear += 1;
+    }
+    // Drop Azure restatements of an already Confirmed rules claim.
+    const covered = ruleReqs.some(
+      (rule) =>
+        rule.status === "confirmed" &&
+        rule.category === r.category &&
+        quotesRelated(rule.source_quote, r.source_quote),
+    );
+    if (covered && r.status !== "excluded") {
+      stats.dropped_unverified += 1;
+      continue;
     }
     azureReqs.push(r);
   }
