@@ -9,6 +9,7 @@ import {
 } from "./lexicon";
 import type { CandidateRequirement } from "@/core/domain";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
+import { extractOpenVocabCandidates } from "./open-vocab";
 
 function pushUnique(
   list: CandidateRequirement[],
@@ -261,6 +262,10 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
         });
       }
     }
+  }
+
+  for (const c of extractOpenVocabCandidates(source)) {
+    pushUnique(out, c);
   }
 
   return out;

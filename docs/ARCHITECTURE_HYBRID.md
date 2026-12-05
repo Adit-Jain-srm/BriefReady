@@ -24,6 +24,10 @@ Azure OpenAI may propose requirements, categories, explanations and clarificatio
 | Azure proposer only | `src/server/providers/azure` + `src/app/api/analyze` |
 | Orchestration | `src/core/pipeline/analyze.ts` |
 | Drift / reply / readiness | `src/core/drift`, `src/core/reply`, `src/core/readiness` |
+| Source coverage ledger | `src/core/coverage/ledger.ts` |
+| Open-vocab rules fallback | `src/core/rules/open-vocab.ts` |
+| Quote-repair retry | `src/server/providers/azure/quote-repair.ts` |
+| Brief invention audit | `src/core/artifacts/invention-audit.ts` |
 | Invariant tests | `tests/core/*.test.ts` |
 
 ---
@@ -87,9 +91,10 @@ src/
     drift/                   # claim-key compare
     reply/                   # answer validation + re-analysis
     readiness/               # impact-weighted gap score
+    coverage/                # unused meaningful clauses
     pipeline/analyze.ts
   server/
-    providers/azure/         # client, timeout, Zod proposal
+    providers/azure/         # client, timeout, quote-repair, Zod proposal
     privacy/redact.ts
     usecases/                # analyze | compare | reply
 tests/core/                  # firewall + wave invariants

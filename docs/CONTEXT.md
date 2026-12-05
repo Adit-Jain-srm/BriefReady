@@ -17,12 +17,13 @@ Backend novel integration — Waves 0→3.
 
 ### Progress (2026-12-05)
 
-- Wave 0 + 1a: `73569ba` (pushed)
-- Wave 1b: `4e0493c` (pushed) — conflict ledger + gated questions
-- Wave 2: drift compare + reply reconciliation + readiness — see PROGRESS for commit after push
-- **Next:** Wave 2b — coverage ledger, open-vocab, quote-repair, invention audit
+- Wave 0 + 1a: `73569ba`
+- Wave 1b: `4e0493c`
+- Wave 2: `1468305` — drift + reply + readiness
+- Wave 2b: coverage ledger + open-vocab + quote-repair + invention audit — see PROGRESS after push
+- **Next:** Wave 3 — labelled eval fixtures + `npm run eval`
 - Frontend/Vercel deferred
-- Tests: 44 passing
+- Tests: 54 passing
 
 ### Active rules (recite)
 
@@ -38,6 +39,7 @@ Backend novel integration — Waves 0→3.
 - `src/server/` — API use-cases, Azure, privacy
 - `src/app/` — UI shell (defer) + thin API routes
 - `tests/core/` — invariants and edge cases
+- `src/evals/` — Wave 3 labelled harness (next)
 
 ## Firewall safeguards
 
@@ -51,3 +53,9 @@ Backend novel integration — Waves 0→3.
 
 - `POST /api/compare` — `{ baseline, revised }` → drift report + both analyses (rules-only)
 - `POST /api/reply` — `{ analysis, answers?, reply_text?, choose_conflict? }` → reconciled analysis
+
+## Wave 2b result fields
+
+- `coverage` — meaningful unused clauses
+- `invention_audit` — brief lines: backed / partial / invented / contradictory / placeholder
+- `meta.quote_repair_*` — bounded Azure quote-repair stats

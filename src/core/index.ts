@@ -26,3 +26,15 @@ export type {
 } from "./reply/apply";
 export { scoreReadiness } from "./readiness/score";
 export type { ReadinessScore } from "./readiness/score";
+export {
+  buildCoverageLedger,
+  segmentMeaningfulClauses,
+} from "./coverage/ledger";
+export type { CoverageReport, CoverageSpan } from "./coverage/ledger";
+export { extractOpenVocabCandidates } from "./rules/open-vocab";
+export { auditBriefInvention } from "./artifacts/invention-audit";
+export type {
+  InventionAuditReport,
+  InventionAuditItem,
+  InventionVerdict,
+} from "./artifacts/invention-audit";

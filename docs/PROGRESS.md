@@ -16,8 +16,8 @@
 | 0 | `src/core` + `src/server` restructure, Zod result schema, merge/conflict harden, PII restore, thin analyze API | Complete | `73569ba` |
 | 1a | Evidence identity, entailment, injection quarantine, intent ontology | Complete | `73569ba` |
 | 1b | First-class conflict ledger + gated Azure questions + multi-match timelines | Complete | `4e0493c` |
-| 2 | Drift + reply APIs + readiness | Complete | (this push) |
-| 2b | Coverage ledger, open-vocab, quote-repair, invention audit | Pending | — |
+| 2 | Drift + reply APIs + readiness | Complete | `1468305` |
+| 2b | Coverage ledger, open-vocab, quote-repair, invention audit | Complete | (this push) |
 | 3 | Labelled eval harness | Pending | — |
 
 ## Wave 0 deliverables
@@ -50,7 +50,16 @@
 - `applyReply` — vague/empty/type-incompatible answers rejected; accepted answers re-analysed with `client_reply` provenance
 - `chooseConflictSide` — `chosen_by_user` + `manual` provenance (not client evidence)
 - APIs: `POST /api/compare`, `POST /api/reply`
-- Tests: `tests/core/drift-reply-readiness.test.ts` (edge: empty gaps, vague, budget-on-timeline, unknown id, invalid side)
+- Tests: `tests/core/drift-reply-readiness.test.ts`
+
+## Wave 2b deliverables
+
+- `buildCoverageLedger` — meaningful unused client clauses; `analysis.coverage` + `meta.unused_clause_count`
+- `extractOpenVocabCandidates` — coordinated include/with lists → exact-span feature candidates (`feature:open:*`)
+- `repairFailedQuotes` — one bounded Azure retry for failed quotes only (12s); wired in analyze use-case
+- `auditBriefInvention` — brief lines classified backed / partial / invented / contradictory / placeholder
+- Zod: `coverage` + `invention_audit` on `analysisResultSchema`
+- Tests: `tests/core/coverage-audit.test.ts` (edges: filler segments, known-feature skip, repair skip, invented line)
 
 ## Test commands
 

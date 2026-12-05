@@ -5,8 +5,10 @@ import {
   type CandidateRequirement,
 } from "@/core/domain";
 import { buildBrief, buildChecklist } from "@/core/artifacts/brief";
+import { auditBriefInvention } from "@/core/artifacts/invention-audit";
 import { buildQuestions } from "@/core/artifacts/questions";
 import { buildConflictLedger } from "@/core/conflicts/ledger";
+import { buildCoverageLedger } from "@/core/coverage/ledger";
 import { buildGapsAndMissing } from "@/core/gaps/missing";
 import { mergeAndVerify } from "@/core/merge";
 import { extractRuleCandidates } from "@/core/rules/extract-rules";
@@ -24,6 +26,8 @@ export interface AnalyzeOptions {
   azureOk?: boolean;
   azureError?: string | null;
   mode?: "hybrid" | "rules-only";
+  quoteRepairAttempted?: boolean;
+  quoteRepairFixed?: number;
 }
 
 /**
@@ -84,6 +88,8 @@ export function analyzeRequest(
   );
   const brief = buildBrief(requirements, conflicts);
   const checklist = buildChecklist(requirements);
+  const coverage = buildCoverageLedger(request, requirements);
+  const invention_audit = auditBriefInvention(brief, requirements);
 
   const mode = options.mode ?? (options.azureOk ? "hybrid" : "rules-only");
 
@@ -96,6 +102,8 @@ export function analyzeRequest(
     questions,
     brief,
     checklist,
+    coverage,
+    invention_audit,
     meta: {
       mode,
       azure_attempted: options.azureAttempted ?? false,
@@ -106,6 +114,9 @@ export function analyzeRequest(
       open_conflicts: conflicts.filter((c) => c.resolution === "open").length,
       input_length: request.length,
       analysed_at: new Date().toISOString(),
+      quote_repair_attempted: options.quoteRepairAttempted ?? false,
+      quote_repair_fixed: options.quoteRepairFixed ?? 0,
+      unused_clause_count: coverage.unused.length,
     },
   };
 }

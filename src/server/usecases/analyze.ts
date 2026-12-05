@@ -7,6 +7,7 @@ import {
   type AzureProposal,
 } from "@/core";
 import { fetchAzureProposal } from "@/server/providers/azure";
+import { repairFailedQuotes } from "@/server/providers/azure/quote-repair";
 import { redactPii, restorePiiDeep } from "@/server/privacy/redact";
 
 export type AnalyzeUseCaseResult =
@@ -43,6 +44,8 @@ export async function runAnalyze(
   let azureOk = false;
   let azureError: string | null = null;
   let azureProposal: AzureProposal | null = null;
+  let quoteRepairAttempted = false;
+  let quoteRepairFixed = 0;
 
   const configPresent = Boolean(
     process.env.AZURE_OPENAI_API_KEY &&
@@ -57,7 +60,13 @@ export async function runAnalyze(
     const azureResult = await fetchAzureProposal(redacted);
     if (azureResult.ok) {
       azureOk = true;
-      azureProposal = restorePiiDeep(azureResult.proposal, map);
+      const repair = await repairFailedQuotes(redacted, azureResult.proposal);
+      quoteRepairAttempted = repair.attempted;
+      quoteRepairFixed = repair.fixed;
+      if (repair.error && !azureError) {
+        azureError = repair.error;
+      }
+      azureProposal = restorePiiDeep(repair.proposal, map);
     } else {
       azureError = azureResult.error;
     }
@@ -76,6 +85,8 @@ export async function runAnalyze(
       azureOk,
       azureError,
       mode: azureOk ? "hybrid" : "rules-only",
+      quoteRepairAttempted,
+      quoteRepairFixed,
     });
 
     const validated = analysisResultSchema.safeParse(result);

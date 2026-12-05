@@ -146,6 +146,45 @@ export interface AnalysisMeta {
   open_conflicts: number;
   input_length: number;
   analysed_at: string;
+  quote_repair_attempted: boolean;
+  quote_repair_fixed: number;
+  unused_clause_count: number;
+}
+
+export interface CoverageSpan {
+  start: number;
+  end: number;
+  text: string;
+  covered: boolean;
+  related_requirement_ids: string[];
+}
+
+export interface CoverageReport {
+  spans: CoverageSpan[];
+  covered_chars: number;
+  total_meaningful_chars: number;
+  coverage_ratio: number;
+  unused: CoverageSpan[];
+}
+
+export type InventionVerdict =
+  | "backed"
+  | "partial"
+  | "invented"
+  | "contradictory"
+  | "placeholder";
+
+export interface InventionAuditItem {
+  section_id: string;
+  line: string;
+  verdict: InventionVerdict;
+  related_requirement_ids: string[];
+  note: string;
+}
+
+export interface InventionAuditReport {
+  items: InventionAuditItem[];
+  summary: Record<InventionVerdict, number>;
 }
 
 export interface AnalysisResult {
@@ -157,6 +196,8 @@ export interface AnalysisResult {
   questions: ClarificationQuestion[];
   brief: BriefSection[];
   checklist: ChecklistItem[];
+  coverage: CoverageReport;
+  invention_audit: InventionAuditReport;
   meta: AnalysisMeta;
 }
 

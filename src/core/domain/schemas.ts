@@ -136,6 +136,52 @@ export const analysisMetaSchema = z.object({
   open_conflicts: z.number().int(),
   input_length: z.number().int(),
   analysed_at: z.string(),
+  quote_repair_attempted: z.boolean(),
+  quote_repair_fixed: z.number().int(),
+  unused_clause_count: z.number().int(),
+});
+
+export const coverageSpanSchema = z.object({
+  start: z.number().int(),
+  end: z.number().int(),
+  text: z.string(),
+  covered: z.boolean(),
+  related_requirement_ids: z.array(z.string()),
+});
+
+export const coverageReportSchema = z.object({
+  spans: z.array(coverageSpanSchema),
+  covered_chars: z.number().int(),
+  total_meaningful_chars: z.number().int(),
+  coverage_ratio: z.number(),
+  unused: z.array(coverageSpanSchema),
+});
+
+export const inventionVerdictSchema = z.enum([
+  "backed",
+  "partial",
+  "invented",
+  "contradictory",
+  "placeholder",
+]);
+
+export const inventionAuditItemSchema = z.object({
+  section_id: z.string(),
+  line: z.string(),
+  verdict: inventionVerdictSchema,
+  related_requirement_ids: z.array(z.string()),
+  note: z.string(),
+});
+
+export const inventionAuditReportSchema = z.object({
+  items: z.array(inventionAuditItemSchema),
+  summary: z.object({
+    backed: z.number().int(),
+    partial: z.number().int(),
+    invented: z.number().int(),
+    contradictory: z.number().int(),
+    placeholder: z.number().int(),
+  }),
 });
 
 export const analysisResultSchema = z.object({
@@ -147,6 +193,8 @@ export const analysisResultSchema = z.object({
   questions: z.array(clarificationQuestionSchema),
   brief: z.array(briefSectionSchema),
   checklist: z.array(checklistItemSchema),
+  coverage: coverageReportSchema,
+  invention_audit: inventionAuditReportSchema,
   meta: analysisMetaSchema,
 });
 
