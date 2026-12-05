@@ -37,12 +37,34 @@ export const azureProposalSchema = z.object({
     .default([]),
   questions: z
     .array(
-      z.object({
+      z.preprocess((value) => {
+        // Models often return bare strings; normalize before strict parse.
+        if (typeof value === "string") {
+          return { question: value.slice(0, 400), priority: 2 as const };
+        }
+        if (value && typeof value === "object" && !Array.isArray(value)) {
+          const row = value as Record<string, unknown>;
+          const question =
+            typeof row.question === "string"
+              ? row.question
+              : typeof row.text === "string"
+                ? row.text
+                : typeof row.prompt === "string"
+                  ? row.prompt
+                  : undefined;
+          if (typeof question === "string") {
+            return { ...row, question: question.slice(0, 400) };
+          }
+        }
+        return value;
+      }, z.object({
         question: z.string().min(1).max(400),
-        priority: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+        priority: z
+          .union([z.literal(1), z.literal(2), z.literal(3)])
+          .optional(),
         addresses: z.string().optional(),
         category: categorySchema.optional(),
-      }),
+      })),
     )
     .max(12)
     .optional(),

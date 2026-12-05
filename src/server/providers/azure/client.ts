@@ -1,3 +1,4 @@
+import { ZodError } from "zod";
 import { azureProposalSchema, type AzureProposalParsed } from "./schema";
 import {
   SYSTEM_PROMPT,
@@ -8,6 +9,21 @@ import type {
   LlmProposalOptions,
   LlmProposalResult,
 } from "@/server/providers/types";
+
+function summarizeProviderError(err: unknown): string {
+  if (err instanceof ZodError) {
+    const paths = [
+      ...new Set(
+        err.issues
+          .map((issue) => issue.path.join(".") || "(root)")
+          .filter(Boolean),
+      ),
+    ].slice(0, 4);
+    return `Azure proposal failed validation (${paths.join(", ") || "shape"})`;
+  }
+  if (err instanceof Error) return err.message;
+  return String(err);
+}
 
 export const PROPOSAL_TIMEOUT_MS = 25_000;
 
@@ -138,7 +154,7 @@ export async function fetchAzureProposal(
       );
       return { ok: true, proposal };
     } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
+      lastError = summarizeProviderError(err);
       if (err instanceof Error && err.name === "AbortError") {
         lastError = "Azure OpenAI request timed out";
         break;

@@ -119,12 +119,15 @@ export function AnalyseStage() {
               <span className="border border-line px-2 py-1">
                 Readiness {result.readiness.score} · {result.readiness.band}
               </span>
-                {result.meta.azure_attempted && !result.meta.azure_ok && (
-                <span>
+              {result.meta.azure_attempted && !result.meta.azure_ok && (
+                <span title={result.meta.azure_error ?? undefined}>
                   {(result.meta.provider_id === "openai"
                     ? "OpenAI-compatible"
                     : "Azure")}{" "}
                   unavailable — rules-only
+                  {result.meta.azure_error
+                    ? `: ${result.meta.azure_error.slice(0, 80)}`
+                    : ""}
                 </span>
               )}
               {result.meta.provider_id &&
@@ -145,19 +148,61 @@ export function AnalyseStage() {
               )}
             </div>
 
-            {result.conflicts.length > 0 && (
-              <button
-                type="button"
-                onClick={() => navigateStage("resolve")}
-                className="flex min-h-11 items-start gap-2 border border-ink bg-surface p-3 text-left text-sm transition hover:bg-ink hover:text-paper"
-              >
-                <WarningCircle size={18} className="mt-0.5 shrink-0" />
-                <span>
-                  {result.conflicts.length} open conflict
-                  {result.conflicts.length === 1 ? "" : "s"} — resolve in
-                  Resolve
-                </span>
-              </button>
+            {(result.conflicts.length > 0 ||
+              (result.clarification_plan?.question_ids.length ?? 0) > 0 ||
+              (result.dependency_graph?.nodes.length ?? 0) > 0) && (
+              <div className="space-y-2 border border-line bg-surface p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">Resolve preview</h3>
+                  <button
+                    type="button"
+                    onClick={() => navigateStage("resolve")}
+                    className="min-h-11 cursor-pointer px-2 text-xs underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    Open Resolve
+                  </button>
+                </div>
+                {result.conflicts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => navigateStage("resolve")}
+                    className="flex min-h-11 w-full cursor-pointer items-start gap-2 border border-ink bg-paper p-3 text-left text-sm transition hover:bg-ink hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  >
+                    <WarningCircle size={18} className="mt-0.5 shrink-0" />
+                    <span>
+                      {result.conflicts.length} open conflict
+                      {result.conflicts.length === 1 ? "" : "s"} — pick a side
+                      in Resolve
+                    </span>
+                  </button>
+                )}
+                {(result.clarification_plan?.question_ids.length ?? 0) > 0 && (
+                  <div>
+                    <p className="text-xs text-muted">
+                      Ask {result.clarification_plan!.question_ids.length} first
+                      · target {result.clarification_plan!.target_band} · est.{" "}
+                      {result.clarification_plan!.estimated_score}
+                    </p>
+                    <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+                      {result.clarification_plan!.question_ids
+                        .slice(0, 4)
+                        .map((id) => {
+                          const q = result.questions.find((x) => x.id === id);
+                          return <li key={id}>{q?.question ?? id}</li>;
+                        })}
+                    </ol>
+                  </div>
+                )}
+                {(result.dependency_graph?.nodes.length ?? 0) > 0 && (
+                  <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted">
+                    Graph · {result.dependency_graph!.nodes.length} nodes ·{" "}
+                    {result.dependency_graph!.edges.length} edges
+                    {(result.dependency_graph!.cycles?.length ?? 0) > 0
+                      ? ` · ${result.dependency_graph!.cycles!.length} cycles`
+                      : ""}
+                  </p>
+                )}
+              </div>
             )}
 
             <div className="space-y-2 overflow-y-auto max-h-[50vh] pr-1">

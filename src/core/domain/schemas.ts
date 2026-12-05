@@ -194,6 +194,36 @@ export const readinessScoreSchema = z.object({
   open_labels: z.array(z.string()),
 });
 
+export const analysisDependencyGraphSchema = z.object({
+  nodes: z.array(
+    z.object({
+      id: z.string(),
+      ref_id: z.string(),
+      kind: z.enum(["requirement", "question", "conflict"]),
+      label: z.string(),
+      status: z.enum(["resolved", "unresolved", "blocked"]),
+    }),
+  ),
+  edges: z.array(
+    z.object({
+      from: z.string(),
+      to: z.string(),
+      kind: z.enum(["resolves", "blocks"]),
+    }),
+  ),
+  cycles: z.array(z.array(z.string())).optional(),
+});
+
+export const analysisClarificationPlanSchema = z.object({
+  question_ids: z.array(z.string()),
+  estimated_score: z.number().int().min(0).max(100),
+  target_band: z.enum([
+    "not_ready",
+    "needs_clarification",
+    "ready_to_plan",
+  ]),
+});
+
 export const analysisResultSchema = z.object({
   original_request: z.string(),
   requirements: z.array(requirementSchema),
@@ -206,6 +236,16 @@ export const analysisResultSchema = z.object({
   coverage: coverageReportSchema,
   invention_audit: inventionAuditReportSchema,
   readiness: readinessScoreSchema,
+  dependency_graph: analysisDependencyGraphSchema.default({
+    nodes: [],
+    edges: [],
+    cycles: [],
+  }),
+  clarification_plan: analysisClarificationPlanSchema.default({
+    question_ids: [],
+    estimated_score: 0,
+    target_band: "not_ready",
+  }),
   meta: analysisMetaSchema,
 });
 

@@ -129,6 +129,7 @@ describe("reply reconciliation", () => {
     const chosenId = c.sides[0]!.requirement_id;
     const req = next.requirements.find((r) => r.id === chosenId);
     expect(req?.provenance).toBe("manual");
+    expect(req?.status).toBe("unclear");
   });
 
   it("chooseConflictSide ignores invalid side index", () => {

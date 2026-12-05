@@ -15,11 +15,14 @@ const analysis = analyzeRequest(
 describe("export use-case", () => {
   it("renders plain text with a stable scope fingerprint", async () => {
     const snapshotHash = hashCanonical(canonicalizeConfirmedScope(analysis));
+    const confirmedAcceptance = buildAcceptanceCriteria(analysis).map(
+      (criterion) => ({ ...criterion, status: "confirmed" as const }),
+    );
     const outcome = await runExport({
       format: "txt",
       analysis,
       snapshotHash,
-      acceptance: buildAcceptanceCriteria(analysis),
+      acceptance: confirmedAcceptance,
       workPack: buildWorkPack(analysis),
     });
 
@@ -29,8 +32,60 @@ describe("export use-case", () => {
     const text = new TextDecoder().decode(outcome.data);
     expect(text).toContain("BriefReady Project Brief");
     expect(text).toContain(`Scope fingerprint: ${snapshotHash}`);
-    expect(text).toContain("Acceptance criteria");
-    expect(text).toContain("Work pack");
+    if (confirmedAcceptance.length > 0) {
+      expect(text).toContain("Acceptance criteria");
+    }
+    if (buildWorkPack(analysis).tasks.length > 0) {
+      expect(text).toContain("Work pack");
+    }
+  });
+
+  it("strips invented acceptance and work-pack content", async () => {
+    const outcome = await runExport({
+      format: "txt",
+      analysis,
+      acceptance: [
+        {
+          id: "fake",
+          title: "Blockchain module",
+          description: "Ship a blockchain ledger",
+          status: "confirmed",
+          requirement_ids: ["req-does-not-exist"],
+          evidence_quotes: ["totally invented quote"],
+        },
+        {
+          id: "proposed-only",
+          title: "Still proposed",
+          description: "Should not export while proposed",
+          status: "proposed",
+          requirement_ids: analysis.requirements
+            .filter((r) => r.status === "confirmed")
+            .slice(0, 1)
+            .map((r) => r.id),
+          evidence_quotes: analysis.requirements
+            .filter((r) => r.status === "confirmed")
+            .slice(0, 1)
+            .map((r) => r.source_quote),
+        },
+      ],
+      workPack: {
+        tasks: [
+          {
+            id: "task-fake",
+            title: "Ship blockchain",
+            requirement_ids: ["req-does-not-exist"],
+            evidence_quotes: ["no evidence"],
+          },
+        ],
+      },
+    });
+
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const text = new TextDecoder().decode(outcome.data);
+    expect(text).not.toContain("blockchain");
+    expect(text).not.toContain("Ship a blockchain");
+    expect(text).not.toContain("Still proposed");
   });
 
   it("renders a DOCX package without inventing a fingerprint", async () => {

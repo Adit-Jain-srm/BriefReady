@@ -8,6 +8,8 @@ import type {
   ClarificationQuestion,
   Requirement,
 } from "@/core/domain";
+import { optimizeClarifications } from "@/core/clarification/optimize";
+import { buildDependencyGraph } from "@/core/dependencies/graph";
 import { analyzeRequest } from "@/core/pipeline/analyze";
 import { scoreReadiness } from "@/core/readiness/score";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
@@ -209,9 +211,10 @@ export function chooseConflictSide(
     requirements = analysis.requirements.map((r) => {
       if (!chosen.sides.some((s) => s.requirement_id === r.id)) return r;
       if (r.id === side.requirement_id) {
+        // User choice is provisional — must not seed Confirmed acceptance/export.
         return {
           ...r,
-          status: "confirmed" as const,
+          status: "unclear" as const,
           explanation: `${r.explanation} Selected by user; confirm with client.`,
           provenance: "manual" as const,
         };
@@ -224,7 +227,7 @@ export function chooseConflictSide(
     });
   }
 
-  const next = {
+  const next: AnalysisResult = {
     ...analysis,
     requirements,
     conflicts,
@@ -235,5 +238,7 @@ export function chooseConflictSide(
   };
   // Keep readiness in sync when only a conflict side is chosen (no re-analysis).
   next.readiness = scoreReadiness(next.gaps);
+  next.dependency_graph = buildDependencyGraph(next);
+  next.clarification_plan = optimizeClarifications(next);
   return next;
 }

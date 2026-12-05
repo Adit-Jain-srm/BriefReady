@@ -184,6 +184,9 @@ export function buildDependencyGraph(
       status: conflict.resolution === "open" ? "unresolved" : "resolved",
     });
     if (conflict.resolution !== "open") continue;
+    const sideIds = new Set(
+      conflict.sides.map((side) => side.requirement_id),
+    );
     for (const side of conflict.sides) {
       if (!requirementsById.has(side.requirement_id)) continue;
       addEdge({
@@ -192,15 +195,25 @@ export function buildDependencyGraph(
         kind: "blocks",
       });
     }
+    // Open conflicts also block clarification questions that target those sides.
+    for (const question of analysis.questions) {
+      const overlaps = question.related_requirement_ids.some((id) =>
+        sideIds.has(id),
+      );
+      if (!overlaps) continue;
+      addEdge({
+        from: conflictNode,
+        to: nodeId("question", question.id),
+        kind: "blocks",
+      });
+    }
   }
 
-  const blockedRequirementIds = new Set(
-    edges
-      .filter((edge) => edge.kind === "blocks")
-      .map((edge) => edge.to),
+  const blockedNodeIds = new Set(
+    edges.filter((edge) => edge.kind === "blocks").map((edge) => edge.to),
   );
   for (const node of nodes) {
-    if (blockedRequirementIds.has(node.id)) node.status = "blocked";
+    if (blockedNodeIds.has(node.id)) node.status = "blocked";
   }
 
   nodes.sort((a, b) => a.id.localeCompare(b.id));

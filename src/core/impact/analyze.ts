@@ -19,7 +19,8 @@ export type ImpactRiskCode =
   | "readiness_band_drop"
   | "removed_confirmed_scope"
   | "confirmed_became_unresolved"
-  | "scope_expansion";
+  | "scope_expansion"
+  | "transitive_deliverable_block";
 
 export interface ImpactChangedClaim {
   claim_key: string;
@@ -217,6 +218,52 @@ export function analyzeImpact(
       message: "New confirmed scope was added.",
       claim_keys: uniqueSorted(addedConfirmed.map((item) => item.claim_key)),
     });
+  }
+
+  // When both analyses carry dependency graphs, surface transitive deliverable hits.
+  if (
+    (baseline.dependency_graph?.nodes.length ?? 0) > 0 &&
+    (revised.dependency_graph?.nodes.length ?? 0) > 0
+  ) {
+    const deliverableNodeIds = (analysis: AnalysisResult): Set<string> =>
+      new Set(
+        analysis.requirements
+          .filter(
+            (requirement) =>
+              requirement.category === "deliverable" ||
+              requirement.category === "feature",
+          )
+          .map((requirement) => `requirement:${requirement.id}`),
+      );
+
+    const blockedDeliverables = (analysis: AnalysisResult): Set<string> => {
+      const deliverables = deliverableNodeIds(analysis);
+      const blocked = new Set<string>();
+      for (const edge of analysis.dependency_graph.edges) {
+        if (edge.kind === "blocks" && deliverables.has(edge.to)) {
+          blocked.add(edge.to);
+        }
+      }
+      return blocked;
+    };
+
+    const beforeBlocked = blockedDeliverables(baseline);
+    const afterBlocked = blockedDeliverables(revised);
+    const newlyBlocked = [...afterBlocked].filter(
+      (id) => !beforeBlocked.has(id),
+    );
+    if (newlyBlocked.length > 0) {
+      risk_flags.push({
+        code: "transitive_deliverable_block",
+        severity: "medium",
+        message: `${newlyBlocked.length} deliverable/feature node${
+          newlyBlocked.length === 1 ? "" : "s"
+        } newly blocked by dependency changes.`,
+        claim_keys: uniqueSorted(
+          newlyBlocked.map((id) => id.replace(/^requirement:/, "")),
+        ),
+      });
+    }
   }
 
   const severity = maxSeverity([

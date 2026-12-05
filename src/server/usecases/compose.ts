@@ -28,6 +28,18 @@ export function runCompose(body: unknown): ComposeUseCaseResult {
     parsed.data.question_ids ??
     parsed.data.analysis.questions.map((question) => question.id);
 
+  const knownIds = new Set(
+    parsed.data.analysis.questions.map((question) => question.id),
+  );
+  const unknown = questionIds.find((id) => !knownIds.has(id));
+  if (unknown) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Unknown question id: ${unknown}`,
+    };
+  }
+
   return {
     ok: true,
     message: buildClientMessage(parsed.data.analysis, questionIds),

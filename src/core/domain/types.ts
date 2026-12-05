@@ -198,6 +198,29 @@ export interface ReadinessScore {
   open_labels: string[];
 }
 
+/** Attached resolve graph — mirrors DependencyGraph without importing it here. */
+export interface AnalysisDependencyGraph {
+  nodes: Array<{
+    id: string;
+    ref_id: string;
+    kind: "requirement" | "question" | "conflict";
+    label: string;
+    status: "resolved" | "unresolved" | "blocked";
+  }>;
+  edges: Array<{
+    from: string;
+    to: string;
+    kind: "resolves" | "blocks";
+  }>;
+  cycles?: string[][];
+}
+
+export interface AnalysisClarificationPlan {
+  question_ids: string[];
+  estimated_score: number;
+  target_band: ReadinessScore["band"];
+}
+
 export interface AnalysisResult {
   original_request: string;
   requirements: Requirement[];
@@ -210,6 +233,10 @@ export interface AnalysisResult {
   coverage: CoverageReport;
   invention_audit: InventionAuditReport;
   readiness: ReadinessScore;
+  /** Ask/resolve order graph derived after merge. */
+  dependency_graph: AnalysisDependencyGraph;
+  /** Minimum clarification set toward ready-to-plan. */
+  clarification_plan: AnalysisClarificationPlan;
   meta: AnalysisMeta;
 }
 

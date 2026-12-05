@@ -7,8 +7,10 @@ import {
 import { buildBrief, buildChecklist } from "@/core/artifacts/brief";
 import { auditBriefInvention } from "@/core/artifacts/invention-audit";
 import { buildQuestions } from "@/core/artifacts/questions";
+import { optimizeClarifications } from "@/core/clarification/optimize";
 import { buildConflictLedger } from "@/core/conflicts/ledger";
 import { buildCoverageLedger } from "@/core/coverage/ledger";
+import { buildDependencyGraph } from "@/core/dependencies/graph";
 import { buildGapsAndMissing } from "@/core/gaps/missing";
 import { mergeAndVerify } from "@/core/merge";
 import { scoreReadiness } from "@/core/readiness/score";
@@ -97,7 +99,8 @@ export function analyzeRequest(
 
   const mode = options.mode ?? (options.azureOk ? "hybrid" : "rules-only");
 
-  return {
+  // Build graph/plan against the result shape before attaching them.
+  const partial: AnalysisResult = {
     original_request: request,
     requirements,
     conflicts,
@@ -109,6 +112,12 @@ export function analyzeRequest(
     coverage,
     invention_audit,
     readiness,
+    dependency_graph: { nodes: [], edges: [], cycles: [] },
+    clarification_plan: {
+      question_ids: [],
+      estimated_score: readiness.score,
+      target_band: readiness.band,
+    },
     meta: {
       mode,
       azure_attempted: options.azureAttempted ?? false,
@@ -125,5 +134,14 @@ export function analyzeRequest(
       quote_repair_fixed: options.quoteRepairFixed ?? 0,
       unused_clause_count: coverage.unused.length,
     },
+  };
+
+  const dependency_graph = buildDependencyGraph(partial);
+  const clarification_plan = optimizeClarifications(partial);
+
+  return {
+    ...partial,
+    dependency_graph,
+    clarification_plan,
   };
 }

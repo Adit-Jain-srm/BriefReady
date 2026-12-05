@@ -22,6 +22,26 @@ export const scopeSnapshotSchema = z.object({
 
 export type ScopeSnapshot = z.infer<typeof scopeSnapshotSchema>;
 
+const draftAcceptanceSchema = z.object({
+  id: z.string().min(1),
+  title: z.string(),
+  description: z.string(),
+  status: z.enum(["proposed", "confirmed", "rejected"]),
+  requirement_ids: z.array(z.string()),
+  evidence_quotes: z.array(z.string()),
+});
+
+const draftWorkPackSchema = z.object({
+  tasks: z.array(
+    z.object({
+      id: z.string().min(1),
+      title: z.string(),
+      requirement_ids: z.array(z.string()),
+      evidence_quotes: z.array(z.string()),
+    }),
+  ),
+});
+
 export const draftV2Schema = z.object({
   version: z.literal(2),
   request: z.string(),
@@ -33,8 +53,8 @@ export const draftV2Schema = z.object({
   checklistDone: z.record(z.string(), z.boolean()).default({}),
   replyAnswers: z.record(z.string(), z.string()).default({}),
   snapshot: scopeSnapshotSchema.nullable().default(null),
-  acceptance: z.array(z.unknown()).default([]),
-  workPack: z.unknown().nullable().default(null),
+  acceptance: z.array(draftAcceptanceSchema).default([]),
+  workPack: draftWorkPackSchema.nullable().default(null),
   updatedAt: z.string(),
 });
 

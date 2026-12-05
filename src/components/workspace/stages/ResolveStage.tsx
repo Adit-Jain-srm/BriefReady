@@ -20,14 +20,24 @@ export function ResolveStage() {
   const { result, replyAnswers, loading, error, copied } = state;
   const [composer, setComposer] = useState<string | null>(null);
   const [composeLoading, setComposeLoading] = useState(false);
+  const [focusId, setFocusId] = useState<string | null>(null);
 
-  const plan = useMemo(
-    () => (result ? optimizeClarifications(result) : null),
-    [result],
-  );
+  const plan = useMemo(() => {
+    if (!result) return null;
+    return result.clarification_plan ?? optimizeClarifications(result);
+  }, [result]);
+
   const graphView = useMemo(() => {
-    if (!result) return { items: [] as ReturnType<typeof askOrder>, cycles: [] as string[][] };
-    const graph = buildDependencyGraph(result);
+    if (!result) {
+      return {
+        items: [] as ReturnType<typeof askOrder>,
+        cycles: [] as string[][],
+      };
+    }
+    const graph =
+      result.dependency_graph?.nodes?.length > 0
+        ? result.dependency_graph
+        : buildDependencyGraph(result);
     return { items: askOrder(graph), cycles: graph.cycles ?? [] };
   }, [result]);
 
@@ -100,29 +110,83 @@ export function ResolveStage() {
           <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
             {plan.question_ids.map((id) => {
               const q = result.questions.find((x) => x.id === id);
-              return <li key={id}>{q?.question ?? id}</li>;
+              return (
+                <li key={id}>
+                  <button
+                    type="button"
+                    className="cursor-pointer text-left underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    onClick={() => setFocusId(id)}
+                  >
+                    {q?.question ?? id}
+                  </button>
+                </li>
+              );
             })}
           </ol>
         </section>
       )}
 
       {graphView.items.length > 0 && (
-        <section className="border border-line p-4">
-          <h3 className="text-sm font-semibold">Ask / resolve in this order</h3>
+        <section aria-labelledby="ask-order-heading" className="border border-line">
+          <div className="flex items-end justify-between gap-3 border-b border-line px-4 py-3">
+            <div>
+              <h3 id="ask-order-heading" className="text-sm font-semibold">
+                Resolve order
+              </h3>
+              <p className="mt-0.5 text-xs text-muted">
+                Dependency-aware sequence — unblock earlier nodes first.
+              </p>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+              {graphView.items.length} steps
+            </span>
+          </div>
           {graphView.cycles.length > 0 && (
-            <p className="mt-1 text-xs text-ink">
-              Cycle detected in dependencies — order is best-effort.
+            <p className="border-b border-line px-4 py-2 text-xs text-ink">
+              Cycle detected — order is best-effort for looped nodes.
             </p>
           )}
-          <ol className="mt-3 max-h-48 list-decimal space-y-2 overflow-y-auto pl-5 text-sm">
-            {graphView.items.slice(0, 24).map((node) => (
-              <li key={node.id}>
-                <span className="text-[11px] uppercase tracking-[0.12em] text-muted">
-                  {node.kind}
-                </span>
-                <span className="mt-0.5 block text-ink">{node.label}</span>
-              </li>
-            ))}
+          <ol className="divide-y divide-line">
+            {graphView.items.slice(0, 24).map((node, index) => {
+              const isQuestion = node.kind === "question";
+              const answered =
+                isQuestion && Boolean(replyAnswers[node.ref_id]?.trim());
+              const resolved = node.status === "resolved" || answered;
+              return (
+                <li key={node.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (isQuestion) setFocusId(node.ref_id);
+                    }}
+                    className="flex min-h-11 w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink"
+                  >
+                    <span className="mt-0.5 w-7 shrink-0 font-mono text-[11px] tabular-nums text-muted">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
+                          {node.kind}
+                        </span>
+                        <span
+                          className={
+                            resolved
+                              ? "font-mono text-[10px] uppercase tracking-[0.14em] text-muted"
+                              : "font-mono text-[10px] uppercase tracking-[0.14em] text-ink"
+                          }
+                        >
+                          {resolved ? "done" : node.status}
+                        </span>
+                      </span>
+                      <span className="mt-1 block text-sm text-ink">
+                        {node.label}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ol>
         </section>
       )}
@@ -146,7 +210,7 @@ export function ResolveStage() {
                       type="button"
                       disabled={loading}
                       onClick={() => void chooseConflict(c.id, idx)}
-                      className="flex min-h-11 w-full items-start gap-2 border border-line px-3 py-2 text-left text-sm transition hover:border-ink disabled:opacity-40"
+                      className="flex min-h-11 w-full cursor-pointer items-start gap-2 border border-line px-3 py-2 text-left text-sm transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40"
                     >
                       <span className="font-mono text-xs text-muted">{idx}</span>
                       <span>
@@ -179,7 +243,7 @@ export function ResolveStage() {
                 );
               }
             }}
-            className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 text-sm hover:border-ink"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-3 text-sm hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             {copied === "questions" ? (
               <CheckCircle size={16} />
@@ -194,7 +258,15 @@ export function ResolveStage() {
           <p className="text-sm text-muted">No open questions.</p>
         ) : (
           result.questions.map((q) => (
-            <div key={q.id} className="border border-line bg-surface p-3">
+            <div
+              key={q.id}
+              id={`question-${q.id}`}
+              className={
+                focusId === q.id
+                  ? "border border-ink bg-surface p-3"
+                  : "border border-line bg-surface p-3"
+              }
+            >
               <div className="mb-1.5 flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-muted">
                 <span>P{q.priority}</span>
                 <span>{q.addresses}</span>
@@ -203,7 +275,11 @@ export function ResolveStage() {
                 )}
               </div>
               <p className="text-sm">{q.question}</p>
+              <label className="sr-only" htmlFor={`answer-${q.id}`}>
+                Answer for {q.question}
+              </label>
               <textarea
+                id={`answer-${q.id}`}
                 value={replyAnswers[q.id] ?? ""}
                 onChange={(e) =>
                   dispatch({
@@ -212,6 +288,7 @@ export function ResolveStage() {
                     answer: e.target.value,
                   })
                 }
+                onFocus={() => setFocusId(q.id)}
                 placeholder="Client answer…"
                 rows={2}
                 className="mt-2 w-full border border-line bg-paper p-2 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -225,7 +302,7 @@ export function ResolveStage() {
             type="button"
             disabled={loading || result.questions.length === 0}
             onClick={() => void submitReplies()}
-            className="inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper disabled:opacity-40"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? (
               <>
@@ -240,7 +317,7 @@ export function ResolveStage() {
             type="button"
             disabled={composeLoading || result.questions.length === 0}
             onClick={() => void composeMessage()}
-            className="inline-flex min-h-11 items-center gap-2 border border-line px-4 text-sm disabled:opacity-40"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-line px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
             {composeLoading ? (
               <CircleNotch size={16} className="animate-spin" />
@@ -270,7 +347,7 @@ export function ResolveStage() {
                     );
                   }
                 }}
-                className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 text-sm"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 {copied === "composer" ? (
                   <CheckCircle size={16} />
@@ -290,7 +367,7 @@ export function ResolveStage() {
                   a.click();
                   URL.revokeObjectURL(url);
                 }}
-                className="min-h-11 border border-line px-3 text-sm"
+                className="min-h-11 cursor-pointer border border-line px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 Download .txt
               </button>

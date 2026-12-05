@@ -23,4 +23,18 @@ describe("compose use-case", () => {
     if (outcome.ok) return;
     expect(outcome.status).toBe(400);
   });
+
+  it("rejects unknown question ids", () => {
+    const analysis = analyzeRequest(
+      "Build a website with a contact form as soon as possible.",
+    );
+    const outcome = runCompose({
+      analysis,
+      question_ids: ["q-does-not-exist"],
+    });
+    expect(outcome.ok).toBe(false);
+    if (outcome.ok) return;
+    expect(outcome.status).toBe(400);
+    expect(outcome.error).toContain("Unknown question id");
+  });
 });

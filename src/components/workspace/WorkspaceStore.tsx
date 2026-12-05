@@ -268,13 +268,19 @@ export function WorkspaceProvider({
         snapshot: draft?.snapshot ?? null,
         acceptance: (draft?.acceptance as WorkspaceState["acceptance"]) ?? [],
         workPack: (draft?.workPack as WorkspaceState["workPack"]) ?? null,
-        toast:
-          draft === null &&
-          typeof window !== "undefined" &&
-          (window.localStorage.getItem("briefready:draft:v2") != null ||
-            window.localStorage.getItem("briefready:draft:v1") != null)
-            ? "Saved draft was invalid and was discarded."
-            : null,
+        toast: (() => {
+          if (draft !== null || typeof window === "undefined") return null;
+          try {
+            const stale =
+              window.localStorage.getItem("briefready:draft:v2") != null ||
+              window.localStorage.getItem("briefready:draft:v1") != null;
+            return stale
+              ? "Saved draft was invalid and was discarded."
+              : null;
+          } catch {
+            return null;
+          }
+        })(),
       },
     });
   }, [initialStage]);

@@ -27,6 +27,51 @@ describe("dependency graph", () => {
     }
   });
 
+  it("lets open conflicts block related clarification questions", () => {
+    const analysis = analyzeRequest(
+      "Build a website. Launch by December 10. Deliver by December 25.",
+    );
+    const openConflict = analysis.conflicts.find(
+      (conflict) => conflict.resolution === "open",
+    );
+    expect(openConflict).toBeTruthy();
+
+    const sideIds = new Set(
+      openConflict!.sides.map((side) => side.requirement_id),
+    );
+    let relatedQuestion = analysis.questions.find((question) =>
+      question.related_requirement_ids.some((id) => sideIds.has(id)),
+    );
+    if (!relatedQuestion) {
+      relatedQuestion = {
+        id: "q-conflict-related",
+        question: "Which timeline should we keep?",
+        priority: 1,
+        addresses: "conflict",
+        category: "timeline",
+        related_requirement_ids: [...sideIds],
+        editable: true,
+      };
+      analysis.questions.push(relatedQuestion);
+    }
+
+    const graph = buildDependencyGraph(analysis);
+    const conflictNode = `conflict:${openConflict!.id}`;
+    const questionNode = `question:${relatedQuestion.id}`;
+
+    expect(
+      graph.edges.some(
+        (edge) =>
+          edge.from === conflictNode &&
+          edge.to === questionNode &&
+          edge.kind === "blocks",
+      ),
+    ).toBe(true);
+    expect(
+      graph.nodes.find((node) => node.id === questionNode)?.status,
+    ).toBe("blocked");
+  });
+
   it("detects cycles and refuses a topological order", () => {
     const graph: DependencyGraph = {
       nodes: [

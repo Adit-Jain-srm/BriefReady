@@ -30,4 +30,6 @@ Significant AI coding assistance was used throughout design and implementation. 
 
 ## Demo
 
-Follow `docs/JUDGE_WALKTHROUGH.md` on the public Vercel URL.
+Follow `docs/JUDGE_WALKTHROUGH.md` on the public Vercel URL (`https://briefready-tan.vercel.app`).
+
+Round 2 PDF package: `docs/BriefReady_aditjain2005_round2.pdf` (regenerate with `node scripts/build-round2-pdf.mjs`).

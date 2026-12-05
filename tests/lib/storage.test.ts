@@ -37,6 +37,12 @@ describe("draft v2 storage", () => {
     expect(parseDraftV2({ version: 2, request: 1 })).toBeNull();
     expect(parseDraftV2({ version: 1, request: "x" })).toBeNull();
     expect(parseDraftV2(null)).toBeNull();
+    expect(
+      parseDraftV2({
+        ...createEmptyDraft(),
+        workPack: {},
+      }),
+    ).toBeNull();
   });
 
   it("migrateV1ToV2 maps request and drops invalid result", () => {

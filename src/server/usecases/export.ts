@@ -1,5 +1,8 @@
 import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import PDFDocument from "pdfkit";
+import PDFDocument, { registerStdFonts } from "pdfkit";
+import Helvetica from "pdfkit/standard-fonts/Helvetica";
+import HelveticaBold from "pdfkit/standard-fonts/HelveticaBold";
+import HelveticaOblique from "pdfkit/standard-fonts/HelveticaOblique";
 import { z } from "zod";
 import {
   analysisResultSchema,
@@ -11,6 +14,8 @@ import {
   type ExportDocument,
   type WorkPack,
 } from "@/core";
+
+registerStdFonts(Helvetica, HelveticaBold, HelveticaOblique);
 
 const acceptanceCriterionSchema = z.object({
   id: z.string().min(1),
@@ -244,6 +249,55 @@ function renderPdf(
   });
 }
 
+/**
+ * Server-side firewall: never trust client-supplied acceptance/work-pack text.
+ * Only Confirmed criteria/tasks grounded in the Confirmed ledger may export.
+ */
+function filterExportExtras(
+  analysis: z.infer<typeof analysisResultSchema>,
+  acceptance?: AcceptanceCriterion[],
+  workPack?: WorkPack,
+): { acceptance?: AcceptanceCriterion[]; workPack?: WorkPack } {
+  const confirmed = new Map(
+    analysis.requirements
+      .filter(
+        (requirement) =>
+          requirement.status === "confirmed" &&
+          requirement.polarity === "include",
+      )
+      .map((requirement) => [requirement.id, requirement]),
+  );
+
+  const grounded = (requirementIds: string[], quotes: string[]): boolean => {
+    if (requirementIds.length === 0) return false;
+    if (!requirementIds.every((id) => confirmed.has(id))) return false;
+    const allowed = new Set(
+      requirementIds.flatMap((id) => {
+        const quote = confirmed.get(id)?.source_quote?.trim() ?? "";
+        return quote ? [quote] : [];
+      }),
+    );
+    if (quotes.length === 0) return false;
+    return quotes.every((quote) => allowed.has(quote.trim()));
+  };
+
+  const safeAcceptance = (acceptance ?? []).filter(
+    (criterion) =>
+      criterion.status === "confirmed" &&
+      grounded(criterion.requirement_ids, criterion.evidence_quotes),
+  );
+
+  const safeTasks = (workPack?.tasks ?? []).filter((task) =>
+    grounded(task.requirement_ids, task.evidence_quotes),
+  );
+
+  return {
+    acceptance: safeAcceptance.length > 0 ? safeAcceptance : undefined,
+    workPack:
+      workPack && safeTasks.length > 0 ? { tasks: safeTasks } : undefined,
+  };
+}
+
 export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
   const parsed = exportInputSchema.safeParse(body);
   if (!parsed.success) {
@@ -254,7 +308,12 @@ export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
     };
   }
 
-  const { analysis, format, acceptance, workPack } = parsed.data;
+  const { analysis, format } = parsed.data;
+  const { acceptance, workPack } = filterExportExtras(
+    analysis,
+    parsed.data.acceptance,
+    parsed.data.workPack,
+  );
   const canonical = canonicalizeConfirmedScope(analysis);
   const expectedHash = hashCanonical(canonical);
   if (
