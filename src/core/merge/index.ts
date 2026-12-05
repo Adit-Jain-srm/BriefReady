@@ -252,6 +252,11 @@ export function mergeAndVerify(
       stats.dropped_unverified += 1;
       continue;
     }
+    // Parenthetical field lists are not standalone features.
+    if (/^\([^)]+\)$/.test(r.source_quote.trim())) {
+      stats.dropped_unverified += 1;
+      continue;
+    }
     azureReqs.push(r);
   }
 

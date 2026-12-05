@@ -94,15 +94,22 @@ const duplicateAddresses = new Set(
   questions.map((q) => q.addresses?.toLowerCase()),
 ).size;
 
+const megaFeatureConflict = conflicts.some(
+  (c) =>
+    c.family === "feature:open" ||
+    (c.explanation?.includes("Include and exclude") &&
+      c.sides?.length >= 3),
+);
+
 const failed =
-  fragmentConflict ||
-  spamFeatureQs >= 4 ||
-  questions.length > 10;
+  fragmentConflict || spamFeatureQs >= 4 || megaFeatureConflict;
 
 console.log("CHECKS", {
   fragmentConflict,
+  megaFeatureConflict,
   spamFeatureQs,
   questionCount: questions.length,
+  conflictCount: conflicts.length,
   uniqueAddresses: duplicateAddresses,
   failed,
 });
