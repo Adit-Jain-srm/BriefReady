@@ -1,0 +1,11 @@
+/** Public core API — pure TypeScript analysis engine. */
+export * from "./domain";
+export {
+  analyzeRequest,
+  type AnalyzeOptions,
+} from "./pipeline/analyze";
+export { verifyExactQuote, verifyOffsets } from "./evidence/verify-quote";
+export { buildBrief, buildChecklist, briefToPlainText } from "./artifacts/brief";
+export { detectVagueTerms } from "./rules/vague";
+export { extractRuleCandidates } from "./rules/extract-rules";
+export { mergeAndVerify } from "./merge";

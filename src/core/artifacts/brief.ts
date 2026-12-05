@@ -1,0 +1,145 @@
+/**
+ * Safeguard 5 — Confirmed-only brief.
+ * Only verified Confirmed requirements enter confirmed deliverables.
+ */
+
+import type { BriefSection, ChecklistItem, Requirement } from "@/core/domain";
+
+const SECTION_DEFS: Array<{
+  id: string;
+  heading: string;
+  categories: Requirement["category"][];
+}> = [
+  {
+    id: "overview",
+    heading: "Project overview",
+    categories: ["deliverable", "pages", "audience"],
+  },
+  {
+    id: "confirmed",
+    heading: "Confirmed requirements",
+    categories: ["feature", "deliverable", "pages", "constraint"],
+  },
+  {
+    id: "deliverables",
+    heading: "Deliverables checklist",
+    categories: ["deliverable", "feature", "pages"],
+  },
+  {
+    id: "responsibilities",
+    heading: "Responsibilities",
+    categories: ["responsibility", "content"],
+  },
+  {
+    id: "constraints",
+    heading: "Constraints and timeline",
+    categories: ["constraint", "timeline", "budget", "hosting"],
+  },
+  {
+    id: "acceptance",
+    heading: "Acceptance criteria",
+    categories: ["acceptance"],
+  },
+];
+
+export function buildBrief(requirements: Requirement[]): BriefSection[] {
+  return SECTION_DEFS.map((def) => {
+    const confirmed = requirements.filter(
+      (r) =>
+        r.status === "confirmed" &&
+        def.categories.includes(r.category) &&
+        r.polarity === "include",
+    );
+    const excluded = requirements.filter(
+      (r) =>
+        r.status === "excluded" && def.categories.includes(r.category),
+    );
+
+    if (!confirmed.length && !excluded.length) {
+      return {
+        id: def.id,
+        heading: def.heading,
+        body: "To be confirmed",
+        status: "to_be_confirmed" as const,
+        related_requirement_ids: [],
+      };
+    }
+
+    const lines = [
+      ...confirmed.map((r) => `- ${r.title}`),
+      ...excluded.map((r) => `- Excluded: ${r.title}`),
+    ];
+
+    return {
+      id: def.id,
+      heading: def.heading,
+      body: lines.join("\n"),
+      status: "confirmed" as const,
+      related_requirement_ids: [...confirmed, ...excluded].map((r) => r.id),
+    };
+  });
+}
+
+export function buildChecklist(requirements: Requirement[]): ChecklistItem[] {
+  const items: ChecklistItem[] = [];
+
+  for (const r of requirements) {
+    if (r.status === "confirmed" && r.polarity === "include") {
+      items.push({
+        id: `chk-${r.id}`,
+        label: r.title,
+        status: "confirmed",
+        source_quote: r.source_quote,
+        related_requirement_id: r.id,
+        done: false,
+      });
+    } else if (r.status === "excluded") {
+      items.push({
+        id: `chk-${r.id}`,
+        label: `Excluded: ${r.title}`,
+        status: "confirmed",
+        source_quote: r.source_quote,
+        related_requirement_id: r.id,
+        done: false,
+      });
+    }
+  }
+
+  // Unresolved appear as To be confirmed (editable), never as established scope
+  for (const r of requirements) {
+    if (r.status === "unclear" || r.status === "missing") {
+      items.push({
+        id: `chk-${r.id}`,
+        label: r.title,
+        status: "to_be_confirmed",
+        source_quote: r.source_quote,
+        related_requirement_id: r.id,
+        done: false,
+      });
+    }
+  }
+
+  return items;
+}
+
+export function briefToPlainText(
+  original: string,
+  sections: BriefSection[],
+): string {
+  const parts = [
+    "BriefReady Project Brief",
+    "",
+    "Original request",
+    original.trim(),
+    "",
+  ];
+  for (const s of sections) {
+    parts.push(s.heading);
+    parts.push(s.body);
+    parts.push("");
+  }
+  parts.push(
+    "Note: Only Confirmed items above are established scope. Unresolved fields remain To be confirmed.",
+  );
+  return parts.join("\n");
+}

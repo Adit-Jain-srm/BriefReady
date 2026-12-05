@@ -1,0 +1,102 @@
+import {
+  analyzeInputSchema,
+  type AnalysisResult,
+  type AzureProposal,
+  type CandidateRequirement,
+} from "@/core/domain";
+import { buildBrief, buildChecklist } from "@/core/artifacts/brief";
+import { buildQuestions } from "@/core/artifacts/questions";
+import { buildGapsAndMissing } from "@/core/gaps/missing";
+import { mergeAndVerify } from "@/core/merge";
+import { extractRuleCandidates } from "@/core/rules/extract-rules";
+import { detectVagueTerms } from "@/core/rules/vague";
+
+export { analyzeInputSchema, MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/core/domain";
+
+export interface AnalyzeOptions {
+  azureProposal?: AzureProposal | null;
+  azureAttempted?: boolean;
+  azureOk?: boolean;
+  azureError?: string | null;
+  mode?: "hybrid" | "rules-only";
+}
+
+/**
+ * Core analysis pipeline.
+ * Azure may supply candidates/questions; verification engine decides Confirmed.
+ */
+export function analyzeRequest(
+  rawRequest: string,
+  options: AnalyzeOptions = {},
+): AnalysisResult {
+  const { request } = analyzeInputSchema.parse({ request: rawRequest });
+
+  const ruleCandidates = extractRuleCandidates(request);
+  const azureCandidates: CandidateRequirement[] = (
+    options.azureProposal?.candidates ?? []
+  ).map((c) => ({
+    ...c,
+    explanation: c.explanation ?? "",
+    provenance: "azure" as const,
+  }));
+
+  const { requirements: merged, stats } = mergeAndVerify(
+    request,
+    ruleCandidates,
+    azureCandidates,
+  );
+
+  const ambiguities = detectVagueTerms(request);
+
+  const ambiguityReqs = ambiguities.map((a, i) => ({
+    id: `amb-req-${i + 1}`,
+    title: `Vague wording: "${a.term}"`,
+    category: "ambiguity" as const,
+    status: "unclear" as const,
+    source_quote: a.quote,
+    source_start: a.start,
+    source_end: a.end,
+    explanation: a.explanation,
+    missing_details: [] as string[],
+    provenance: "rules" as const,
+    polarity: "include" as const,
+    claim_key: `ambiguity:${a.term}:${a.start}`,
+  }));
+
+  const { gaps, missing } = buildGapsAndMissing(merged);
+  const requirements = [...merged, ...ambiguityReqs, ...missing];
+
+  requirements.forEach((r, i) => {
+    r.id = `req-${String(i + 1).padStart(3, "0")}`;
+  });
+
+  const questions = buildQuestions(
+    requirements,
+    ambiguities,
+    options.azureProposal?.questions,
+  );
+  const brief = buildBrief(requirements);
+  const checklist = buildChecklist(requirements);
+
+  const mode = options.mode ?? (options.azureOk ? "hybrid" : "rules-only");
+
+  return {
+    original_request: request,
+    requirements,
+    ambiguities,
+    gaps,
+    questions,
+    brief,
+    checklist,
+    meta: {
+      mode,
+      azure_attempted: options.azureAttempted ?? false,
+      azure_ok: options.azureOk ?? false,
+      azure_error: options.azureError ?? null,
+      dropped_unverified: stats.dropped_unverified,
+      demoted_to_unclear: stats.demoted_to_unclear,
+      input_length: request.length,
+      analysed_at: new Date().toISOString(),
+    },
+  };
+}

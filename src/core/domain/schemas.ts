@@ -1,0 +1,147 @@
+import { z } from "zod";
+
+export const requirementStatusSchema = z.enum([
+  "confirmed",
+  "unclear",
+  "missing",
+  "excluded",
+]);
+
+export const requirementCategorySchema = z.enum([
+  "deliverable",
+  "pages",
+  "feature",
+  "timeline",
+  "content",
+  "responsibility",
+  "constraint",
+  "budget",
+  "acceptance",
+  "design",
+  "audience",
+  "hosting",
+  "ambiguity",
+  "other",
+]);
+
+export const provenanceSchema = z.enum([
+  "rules",
+  "azure",
+  "azure+verified",
+  "manual",
+  "client_reply",
+]);
+
+export const polaritySchema = z.enum(["include", "exclude"]);
+
+export const requirementSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  category: requirementCategorySchema,
+  status: requirementStatusSchema,
+  source_quote: z.string(),
+  source_start: z.number().int().nullable(),
+  source_end: z.number().int().nullable(),
+  explanation: z.string(),
+  missing_details: z.array(z.string()),
+  provenance: provenanceSchema,
+  polarity: polaritySchema,
+  claim_key: z.string(),
+  intent: z
+    .enum([
+      "deliverable",
+      "feature",
+      "constraint",
+      "exclusion",
+      "preference",
+      "current_state",
+      "other",
+    ])
+    .optional(),
+});
+
+export const ambiguityHitSchema = z.object({
+  id: z.string(),
+  term: z.string(),
+  quote: z.string(),
+  start: z.number().int(),
+  end: z.number().int(),
+  explanation: z.string(),
+  clarification: z.string(),
+  priority: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+});
+
+export const clarificationQuestionSchema = z.object({
+  id: z.string(),
+  priority: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  question: z.string(),
+  addresses: z.string(),
+  category: requirementCategorySchema,
+  related_requirement_ids: z.array(z.string()),
+  editable: z.boolean(),
+});
+
+export const briefSectionSchema = z.object({
+  id: z.string(),
+  heading: z.string(),
+  body: z.string(),
+  status: z.enum(["confirmed", "to_be_confirmed"]),
+  related_requirement_ids: z.array(z.string()),
+});
+
+export const checklistItemSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  status: z.enum(["confirmed", "to_be_confirmed"]),
+  source_quote: z.string(),
+  related_requirement_id: z.string().nullable(),
+  done: z.boolean(),
+});
+
+export const gapRadarCellSchema = z.object({
+  category: requirementCategorySchema,
+  label: z.string(),
+  coverage: z.enum(["confirmed", "unclear", "missing", "excluded"]),
+  note: z.string(),
+});
+
+export const analysisMetaSchema = z.object({
+  mode: z.enum(["hybrid", "rules-only"]),
+  azure_attempted: z.boolean(),
+  azure_ok: z.boolean(),
+  azure_error: z.string().nullable(),
+  dropped_unverified: z.number().int(),
+  demoted_to_unclear: z.number().int(),
+  input_length: z.number().int(),
+  analysed_at: z.string(),
+});
+
+export const analysisResultSchema = z.object({
+  original_request: z.string(),
+  requirements: z.array(requirementSchema),
+  ambiguities: z.array(ambiguityHitSchema),
+  gaps: z.array(gapRadarCellSchema),
+  questions: z.array(clarificationQuestionSchema),
+  brief: z.array(briefSectionSchema),
+  checklist: z.array(checklistItemSchema),
+  meta: analysisMetaSchema,
+});
+
+export const MAX_REQUEST_CHARS = 20_000;
+export const MIN_REQUEST_CHARS = 12;
+
+export const analyzeInputSchema = z.object({
+  request: z
+    .string()
+    .trim()
+    .min(
+      MIN_REQUEST_CHARS,
+      `Request must be at least ${MIN_REQUEST_CHARS} characters.`,
+    )
+    .max(
+      MAX_REQUEST_CHARS,
+      `Request must be at most ${MAX_REQUEST_CHARS} characters.`,
+    ),
+});
+
+export type AnalyzeInput = z.infer<typeof analyzeInputSchema>;
