@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function AnalyseStage() {
-  const { state, dispatch, analyse, setStage } = useWorkspace();
+  const { state, dispatch, analyse, navigateStage } = useWorkspace();
   const { request, result, loading, error, activeReq } = state;
   const len = request.trim().length;
   const tooShort = len > 0 && len < MIN_REQUEST_CHARS;
@@ -119,9 +119,19 @@ export function AnalyseStage() {
               <span className="border border-line px-2 py-1">
                 Readiness {result.readiness.score} · {result.readiness.band}
               </span>
-              {result.meta.azure_attempted && !result.meta.azure_ok && (
-                <span>Azure unavailable — rules-only</span>
+                {result.meta.azure_attempted && !result.meta.azure_ok && (
+                <span>
+                  {(result.meta.provider_id === "openai"
+                    ? "OpenAI-compatible"
+                    : "Azure")}{" "}
+                  unavailable — rules-only
+                </span>
               )}
+              {result.meta.provider_id &&
+                result.meta.provider_id !== "none" &&
+                result.meta.provider_ok && (
+                  <span>Provider {result.meta.provider_id}</span>
+                )}
               {invented > 0 && (
                 <span className="text-ink">
                   Invention audit: {invented} invented line
@@ -138,7 +148,7 @@ export function AnalyseStage() {
             {result.conflicts.length > 0 && (
               <button
                 type="button"
-                onClick={() => setStage("resolve")}
+                onClick={() => navigateStage("resolve")}
                 className="flex min-h-11 items-start gap-2 border border-ink bg-surface p-3 text-left text-sm transition hover:bg-ink hover:text-paper"
               >
                 <WarningCircle size={18} className="mt-0.5 shrink-0" />

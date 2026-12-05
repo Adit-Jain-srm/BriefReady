@@ -141,6 +141,9 @@ export interface AnalysisMeta {
   azure_attempted: boolean;
   azure_ok: boolean;
   azure_error: string | null;
+  /** Additive provider identity (azure | openai | none). */
+  provider_id: string;
+  provider_ok: boolean;
   dropped_unverified: number;
   demoted_to_unclear: number;
   open_conflicts: number;

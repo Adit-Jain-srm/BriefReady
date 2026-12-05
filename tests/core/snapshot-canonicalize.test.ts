@@ -44,4 +44,21 @@ describe("confirmed scope canonicalization", () => {
     expect(hashCanonical(canonical)).toMatch(/^[a-f0-9]{64}$/);
     expect(hashCanonical(canonical)).toBe(hashCanonical(canonical));
   });
+
+  it("changes digest when Confirmed set changes", () => {
+    const analysis = analyzeRequest(
+      "Build a website with a contact form by March 15.",
+    );
+    const before = hashCanonical(canonicalizeConfirmedScope(analysis));
+    const demoted = {
+      ...analysis,
+      requirements: analysis.requirements.map((requirement, index) =>
+        index === 0 && requirement.status === "confirmed"
+          ? { ...requirement, status: "unclear" as const }
+          : requirement,
+      ),
+    };
+    const after = hashCanonical(canonicalizeConfirmedScope(demoted));
+    expect(after).not.toBe(before);
+  });
 });

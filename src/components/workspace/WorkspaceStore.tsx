@@ -113,7 +113,16 @@ function reducer(state: WorkspaceState, action: Action): WorkspaceState {
     case "SET_COPIED":
       return { ...state, copied: action.copied };
     case "SET_RESULT":
-      return { ...state, result: action.result, activeReq: null };
+      return {
+        ...state,
+        result: action.result,
+        activeReq: null,
+        // Invalidate derived artefacts tied to the previous ledger
+        snapshot: null,
+        acceptance: [],
+        workPack: null,
+        protectCompare: null,
+      };
     case "SET_ACTIVE_REQ":
       return { ...state, activeReq: action.req };
     case "SET_PROTECT_BASELINE":
@@ -176,6 +185,9 @@ type WorkspaceContextValue = {
   state: WorkspaceState;
   dispatch: React.Dispatch<Action>;
   setStage: (stage: WorkspaceStage) => void;
+  /** Set by WorkspaceShell so stages keep ?stage= in sync. */
+  navigateStage: (stage: WorkspaceStage) => void;
+  registerNavigate: (fn: (stage: WorkspaceStage) => void) => void;
   analyse: (opts?: { recover?: boolean }) => Promise<void>;
   compare: () => Promise<void>;
   submitReplies: () => Promise<void>;
@@ -199,6 +211,20 @@ export function WorkspaceProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
   const hydratedRef = useRef(false);
+  const navigateRef = useRef<(stage: WorkspaceStage) => void>((stage) => {
+    dispatch({ type: "SET_STAGE", stage });
+  });
+
+  const registerNavigate = useCallback(
+    (fn: (stage: WorkspaceStage) => void) => {
+      navigateRef.current = fn;
+    },
+    [],
+  );
+
+  const navigateStage = useCallback((stage: WorkspaceStage) => {
+    navigateRef.current(stage);
+  }, []);
 
   // localStorage + ceremony restore (external system sync)
   useEffect(() => {
@@ -206,16 +232,49 @@ export function WorkspaceProvider({
     hydratedRef.current = true;
     const draft = loadDraft();
     const ceremony = takeCeremonyRequest();
+    if (ceremony) {
+      // New landing request must not keep a stale ledger/snapshot from a prior draft.
+      dispatch({
+        type: "HYDRATE",
+        state: {
+          request: ceremony,
+          result: null,
+          stage: "analyse",
+          protectBaseline: "",
+          protectRevision: "",
+          checklistDone: {},
+          snapshot: null,
+          acceptance: [],
+          workPack: null,
+          protectCompare: null,
+          replyAnswers: {},
+          toast: draft
+            ? "Loaded ceremony request — prior draft ledger cleared."
+            : null,
+        },
+      });
+      return;
+    }
     dispatch({
       type: "HYDRATE",
       state: {
-        request: ceremony ?? draft?.request ?? "",
+        request: draft?.request ?? "",
         result: draft?.result ?? null,
-        stage: ceremony ? "analyse" : (draft?.stage ?? initialStage),
+        stage: draft?.stage ?? initialStage,
         protectBaseline: draft?.protectBaseline ?? "",
         protectRevision: draft?.protectRevision ?? "",
         checklistDone: draft?.checklistDone ?? {},
+        replyAnswers: draft?.replyAnswers ?? {},
         snapshot: draft?.snapshot ?? null,
+        acceptance: (draft?.acceptance as WorkspaceState["acceptance"]) ?? [],
+        workPack: (draft?.workPack as WorkspaceState["workPack"]) ?? null,
+        toast:
+          draft === null &&
+          typeof window !== "undefined" &&
+          (window.localStorage.getItem("briefready:draft:v2") != null ||
+            window.localStorage.getItem("briefready:draft:v1") != null)
+            ? "Saved draft was invalid and was discarded."
+            : null,
       },
     });
   }, [initialStage]);
@@ -230,7 +289,10 @@ export function WorkspaceProvider({
       protectBaseline: state.protectBaseline,
       protectRevision: state.protectRevision,
       checklistDone: state.checklistDone,
+      replyAnswers: state.replyAnswers,
       snapshot: state.snapshot,
+      acceptance: state.acceptance,
+      workPack: state.workPack,
       updatedAt: new Date().toISOString(),
     });
     if (!result.ok) {
@@ -247,7 +309,10 @@ export function WorkspaceProvider({
     state.protectBaseline,
     state.protectRevision,
     state.checklistDone,
+    state.replyAnswers,
     state.snapshot,
+    state.acceptance,
+    state.workPack,
   ]);
 
   const setStage = useCallback((stage: WorkspaceStage) => {
@@ -378,6 +443,7 @@ export function WorkspaceProvider({
   const clearAll = useCallback(() => {
     clearDraft();
     dispatch({ type: "CLEAR" });
+    navigateRef.current("analyse");
   }, []);
 
   const value = useMemo(
@@ -385,6 +451,8 @@ export function WorkspaceProvider({
       state,
       dispatch,
       setStage,
+      navigateStage,
+      registerNavigate,
       analyse,
       compare,
       submitReplies,
@@ -394,6 +462,8 @@ export function WorkspaceProvider({
     [
       state,
       setStage,
+      navigateStage,
+      registerNavigate,
       analyse,
       compare,
       submitReplies,

@@ -211,6 +211,30 @@ export function ProtectStage() {
         </div>
       )}
 
+      {protectCompare && (
+        <button
+          type="button"
+          className="min-h-11 self-start border border-line px-4 text-sm"
+          onClick={() => {
+            dispatch({
+              type: "SET_RESULT",
+              result: protectCompare.revised,
+            });
+            dispatch({
+              type: "SET_REQUEST",
+              request: protectCompare.revised.original_request,
+            });
+            dispatch({
+              type: "SET_PROTECT_BASELINE",
+              value: protectCompare.revised.original_request,
+            });
+            dispatch({ type: "SET_TOAST", toast: "Adopted revised analysis as current scope." });
+          }}
+        >
+          Adopt revised analysis as current scope
+        </button>
+      )}
+
       <div className="space-y-3 border border-line p-4">
         <p className="font-medium text-sm">Signed scope snapshot</p>
         <p className="text-sm text-muted">

@@ -26,6 +26,8 @@ export interface AnalyzeOptions {
   azureAttempted?: boolean;
   azureOk?: boolean;
   azureError?: string | null;
+  providerId?: string;
+  providerOk?: boolean;
   mode?: "hybrid" | "rules-only";
   quoteRepairAttempted?: boolean;
   quoteRepairFixed?: number;
@@ -112,6 +114,8 @@ export function analyzeRequest(
       azure_attempted: options.azureAttempted ?? false,
       azure_ok: options.azureOk ?? false,
       azure_error: options.azureError ?? null,
+      provider_id: options.providerId ?? "none",
+      provider_ok: options.providerOk ?? options.azureOk ?? false,
       dropped_unverified: stats.dropped_unverified,
       demoted_to_unclear: stats.demoted_to_unclear,
       open_conflicts: conflicts.filter((c) => c.resolution === "open").length,

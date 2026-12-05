@@ -100,6 +100,8 @@ export async function runAnalyze(
       azureAttempted,
       azureOk,
       azureError,
+      providerId: provider?.kind ?? "none",
+      providerOk: azureOk,
       mode: azureOk ? "hybrid" : "rules-only",
       quoteRepairAttempted,
       quoteRepairFixed,

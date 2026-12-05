@@ -202,8 +202,10 @@ function renderPdf(
       .fillColor("#555555")
       .text(
         `Readiness: ${document.metadata.readiness_score} · ${document.metadata.readiness_band}`,
-      )
-      .text(`Fingerprint: ${fingerprint}`);
+      );
+    if (fingerprint && fingerprint !== "unsigned") {
+      pdf.text(`Fingerprint: ${fingerprint}`);
+    }
     pdf.fillColor("#141414").moveDown(1.2);
 
     for (const section of document.children) {
@@ -253,9 +255,20 @@ export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
   }
 
   const { analysis, format, acceptance, workPack } = parsed.data;
-  const fingerprint =
-    parsed.data.snapshotHash ??
-    hashCanonical(canonicalizeConfirmedScope(analysis));
+  const canonical = canonicalizeConfirmedScope(analysis);
+  const expectedHash = hashCanonical(canonical);
+  if (
+    parsed.data.snapshotHash != null &&
+    parsed.data.snapshotHash !== expectedHash
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error:
+        "Snapshot fingerprint does not match current Confirmed scope. Re-sign in Protect.",
+    };
+  }
+  const fingerprint = parsed.data.snapshotHash ?? null;
 
   try {
     if (format === "txt") {
@@ -264,33 +277,36 @@ export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
         acceptance,
         workPack,
       );
+      const fingerprintLine = fingerprint
+        ? `\n\nScope fingerprint: ${fingerprint}\n`
+        : "\n";
       return {
         ok: true,
-        data: new TextEncoder().encode(
-          `${plainText}\n\nScope fingerprint: ${fingerprint}\n`,
-        ),
+        data: new TextEncoder().encode(`${plainText}${fingerprintLine}`),
         contentType: CONTENT_TYPES.txt,
         filename: "briefready-brief.txt",
-        fingerprint,
+        fingerprint: fingerprint ?? "",
       };
     }
 
     const document = buildExportDocument(analysis, {
-      snapshotHash: fingerprint,
+      snapshotHash: fingerprint ?? undefined,
       acceptance,
       workPack,
     });
     const data =
       format === "docx"
-        ? new Uint8Array(await renderDocx(document, fingerprint))
-        : await renderPdf(document, fingerprint);
+        ? new Uint8Array(
+            await renderDocx(document, fingerprint ?? "unsigned"),
+          )
+        : await renderPdf(document, fingerprint ?? "unsigned");
 
     return {
       ok: true,
       data,
       contentType: CONTENT_TYPES[format],
       filename: `briefready-brief.${format}`,
-      fingerprint,
+      fingerprint: fingerprint ?? "",
     };
   } catch (error) {
     return {

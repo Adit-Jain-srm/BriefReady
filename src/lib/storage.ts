@@ -31,7 +31,10 @@ export const draftV2Schema = z.object({
   protectRevision: z.string().default(""),
   briefEdits: z.record(z.string(), z.string()).default({}),
   checklistDone: z.record(z.string(), z.boolean()).default({}),
+  replyAnswers: z.record(z.string(), z.string()).default({}),
   snapshot: scopeSnapshotSchema.nullable().default(null),
+  acceptance: z.array(z.unknown()).default([]),
+  workPack: z.unknown().nullable().default(null),
   updatedAt: z.string(),
 });
 
@@ -56,7 +59,10 @@ function emptyDraft(partial?: Partial<DraftV2>): DraftV2 {
     protectRevision: "",
     briefEdits: {},
     checklistDone: {},
+    replyAnswers: {},
     snapshot: null,
+    acceptance: [],
+    workPack: null,
     updatedAt: new Date().toISOString(),
     ...partial,
   });

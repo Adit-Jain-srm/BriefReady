@@ -8,8 +8,8 @@ import {
   WarningCircle,
 } from "@phosphor-icons/react";
 import {
+  askOrder,
   buildDependencyGraph,
-  topoOrder,
 } from "@/core/dependencies/graph";
 import { optimizeClarifications } from "@/core/clarification/optimize";
 import { copyText } from "@/lib/clipboard";
@@ -25,10 +25,10 @@ export function ResolveStage() {
     () => (result ? optimizeClarifications(result) : null),
     [result],
   );
-  const order = useMemo(() => {
-    if (!result) return [] as string[];
+  const graphView = useMemo(() => {
+    if (!result) return { items: [] as ReturnType<typeof askOrder>, cycles: [] as string[][] };
     const graph = buildDependencyGraph(result);
-    return topoOrder(graph) ?? graph.nodes.map((n) => n.id);
+    return { items: askOrder(graph), cycles: graph.cycles ?? [] };
   }, [result]);
 
   if (!result) {
@@ -106,13 +106,21 @@ export function ResolveStage() {
         </section>
       )}
 
-      {order.length > 0 && (
+      {graphView.items.length > 0 && (
         <section className="border border-line p-4">
-          <h3 className="text-sm font-semibold">Dependency order</h3>
-          <ol className="mt-3 max-h-48 list-decimal space-y-1 overflow-y-auto pl-5 text-sm text-muted">
-            {order.slice(0, 24).map((nodeId) => (
-              <li key={nodeId} className="font-mono text-xs text-ink">
-                {nodeId}
+          <h3 className="text-sm font-semibold">Ask / resolve in this order</h3>
+          {graphView.cycles.length > 0 && (
+            <p className="mt-1 text-xs text-ink">
+              Cycle detected in dependencies — order is best-effort.
+            </p>
+          )}
+          <ol className="mt-3 max-h-48 list-decimal space-y-2 overflow-y-auto pl-5 text-sm">
+            {graphView.items.slice(0, 24).map((node) => (
+              <li key={node.id}>
+                <span className="text-[11px] uppercase tracking-[0.12em] text-muted">
+                  {node.kind}
+                </span>
+                <span className="mt-0.5 block text-ink">{node.label}</span>
               </li>
             ))}
           </ol>
@@ -249,27 +257,44 @@ export function ResolveStage() {
               rows={8}
               className="w-full border border-line bg-surface p-3 font-mono text-xs"
             />
-            <button
-              type="button"
-              onClick={async () => {
-                const ok = await copyText(composer);
-                if (ok) {
-                  dispatch({ type: "SET_COPIED", copied: "composer" });
-                  setTimeout(
-                    () => dispatch({ type: "SET_COPIED", copied: null }),
-                    1800,
-                  );
-                }
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 text-sm"
-            >
-              {copied === "composer" ? (
-                <CheckCircle size={16} />
-              ) : (
-                <Copy size={16} />
-              )}
-              Copy message
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  const ok = await copyText(composer);
+                  if (ok) {
+                    dispatch({ type: "SET_COPIED", copied: "composer" });
+                    setTimeout(
+                      () => dispatch({ type: "SET_COPIED", copied: null }),
+                      1800,
+                    );
+                  }
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 text-sm"
+              >
+                {copied === "composer" ? (
+                  <CheckCircle size={16} />
+                ) : (
+                  <Copy size={16} />
+                )}
+                Copy message
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const blob = new Blob([composer], { type: "text/plain" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = "briefready-client-message.txt";
+                  a.click();
+                  URL.revokeObjectURL(url);
+                }}
+                className="min-h-11 border border-line px-3 text-sm"
+              >
+                Download .txt
+              </button>
+            </div>
           </div>
         )}
       </section>

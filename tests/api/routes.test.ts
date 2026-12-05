@@ -46,6 +46,8 @@ describe("API use-case contracts", () => {
     expect(outcome.report.summary.added).toBeGreaterThan(0);
     expect(outcome.baseline.readiness).toBeTruthy();
     expect(outcome.revised.readiness).toBeTruthy();
+    expect(outcome.impact).toBeTruthy();
+    expect(["low", "medium", "high"]).toContain(outcome.impact.severity);
   });
 
   it("compare rejects invalid JSON shape", async () => {

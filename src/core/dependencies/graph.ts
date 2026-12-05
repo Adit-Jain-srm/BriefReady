@@ -215,3 +215,16 @@ export function buildDependencyGraph(
   graph.cycles = detectCycles(graph);
   return graph;
 }
+
+/** Human-readable ask/resolve order: open questions and conflicts only. */
+export function askOrder(graph: DependencyGraph): DecisionNode[] {
+  const ids = topoOrder(graph) ?? graph.nodes.map((node) => node.id);
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  return ids
+    .map((id) => byId.get(id))
+    .filter((node): node is DecisionNode => {
+      if (!node) return false;
+      if (node.kind === "requirement") return false;
+      return node.status !== "resolved";
+    });
+}

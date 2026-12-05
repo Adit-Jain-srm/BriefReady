@@ -15,7 +15,8 @@
 |---|---|---|---|
 | F0 | PRODUCT/DESIGN/MOTION_THESIS, draft v2 | Complete | `11124c4` |
 | F1 + core R3/X packages | Stage rail + impact/graph/etc core | Complete | `5e7a5e0` |
-| F2–F6 / remaining UI + APIs + Vercel | Landing, export, providers, recovery, UI wire, deploy | Complete | pending |
+| F2–F6 / remaining UI + APIs + Vercel | Landing, export, providers, recovery, UI wire, deploy | Complete | `7f2cb37` |
+| Verification pass | Bugbot + plan-gap fixes (impact route, acceptance, ceremony, export, crypto split) | In progress | — |
 
 ## Backend wave status (complete)
 

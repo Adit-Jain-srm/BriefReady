@@ -46,11 +46,10 @@ export type {
   ImpactRiskFlag,
   ImpactSeverity,
 } from "./impact/analyze";
+export { canonicalizeConfirmedScope } from "./snapshot/canonicalize";
+export { hashCanonical } from "./snapshot/hash-node";
 export {
-  canonicalizeConfirmedScope,
-  hashCanonical,
-} from "./snapshot/canonicalize";
-export {
+  askOrder,
   buildDependencyGraph,
   detectCycles,
   topoOrder,

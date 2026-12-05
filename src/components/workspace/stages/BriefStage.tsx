@@ -90,10 +90,13 @@ export function BriefStage() {
         throw new Error(data.error ?? `Export ${format} failed`);
       }
       const blob = await res.blob();
+      const disposition = res.headers.get("Content-Disposition") ?? "";
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const filename = match?.[1] ?? `briefready-brief.${format}`;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `briefready.${format}`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
@@ -250,13 +253,55 @@ export function BriefStage() {
           <h3 className="text-sm font-semibold">
             Work pack ({pack.tasks.length} tasks)
           </h3>
-          <button
-            type="button"
-            className="min-h-11 border border-line px-3 text-sm"
-            onClick={() => void loadWorkPack().catch((e) => setExportError(String(e)))}
-          >
-            Refresh from Confirmed
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="min-h-11 border border-line px-3 text-sm"
+              onClick={() =>
+                void loadWorkPack().catch((e) => setExportError(String(e)))
+              }
+            >
+              Refresh from Confirmed
+            </button>
+            <button
+              type="button"
+              className="min-h-11 border border-line px-3 text-sm"
+              onClick={() => {
+                const blob = new Blob([JSON.stringify(pack, null, 2)], {
+                  type: "application/json",
+                });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "briefready-work-pack.json";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Download JSON
+            </button>
+            <button
+              type="button"
+              className="min-h-11 border border-line px-3 text-sm"
+              onClick={() => {
+                const md = pack.tasks
+                  .map(
+                    (t, i) =>
+                      `## ${i + 1}. ${t.title}\n\n- Requirements: ${t.requirement_ids.join(", ")}\n- Evidence: ${t.evidence_quotes.join(" | ")}\n`,
+                  )
+                  .join("\n");
+                const blob = new Blob([md], { type: "text/markdown" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "briefready-work-pack.md";
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+            >
+              Download Markdown
+            </button>
+          </div>
         </div>
         <ul className="max-h-48 space-y-2 overflow-y-auto text-sm">
           {pack.tasks.map((t) => (

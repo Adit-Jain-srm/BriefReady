@@ -20,18 +20,10 @@ function WorkspaceInner() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { state, dispatch, setStage, clearAll } = useWorkspace();
+  const { state, dispatch, setStage, registerNavigate, clearAll } =
+    useWorkspace();
 
   const stageFromUrl = parseStageParam(searchParams.get("stage"));
-
-  useEffect(() => {
-    if (!state.hydrated) return;
-    if (state.stage !== stageFromUrl) {
-      setStage(stageFromUrl);
-    }
-    // Only sync FROM url when search changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional url→store sync
-  }, [stageFromUrl, state.hydrated]);
 
   const navigateStage = useCallback(
     (stage: WorkspaceStage) => {
@@ -42,6 +34,19 @@ function WorkspaceInner() {
     },
     [pathname, router, searchParams, setStage],
   );
+
+  useEffect(() => {
+    registerNavigate(navigateStage);
+  }, [registerNavigate, navigateStage]);
+
+  useEffect(() => {
+    if (!state.hydrated) return;
+    if (state.stage !== stageFromUrl) {
+      setStage(stageFromUrl);
+    }
+    // Only sync FROM url when search changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional url→store sync
+  }, [stageFromUrl, state.hydrated]);
 
   const highlight = useMemo(() => {
     const req = state.activeReq;

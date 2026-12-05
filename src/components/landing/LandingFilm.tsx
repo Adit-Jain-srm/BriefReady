@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
 import { setCeremonyRequest } from "@/lib/storage";
 
 const MIN_REQUEST_LENGTH = 12;
@@ -328,9 +329,26 @@ export function LandingFilm() {
               className="mt-3 w-full resize-y border border-line bg-paper p-4 text-sm leading-relaxed outline-none placeholder:text-muted/70"
             />
             <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs text-muted" aria-live="polite">
-                {error ?? `${request.trim().length.toLocaleString()} characters`}
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+                  onClick={() => setRequest(SAMPLE_REQUEST)}
+                >
+                  Sample
+                </button>
+                <button
+                  type="button"
+                  className="text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
+                  onClick={() => setRequest(SAMPLE_DETAILED)}
+                >
+                  Detailed
+                </button>
+                <p className="text-xs text-muted" aria-live="polite">
+                  {error ??
+                    `${request.trim().length.toLocaleString()} characters`}
+                </p>
+              </div>
               <button
                 type="button"
                 disabled={committing}

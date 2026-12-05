@@ -1,8 +1,8 @@
 /**
  * Stable representation of confirmed scope for hashing and drift snapshots.
+ * Browser-safe — no Node APIs. Server hashing lives in ./hash-node.ts.
  */
 
-import { createHash } from "node:crypto";
 import type { AnalysisResult, Requirement } from "@/core/domain";
 
 interface CanonicalRequirement {
@@ -46,9 +46,4 @@ export function canonicalizeConfirmedScope(
     .sort(compareRequirements);
 
   return JSON.stringify(confirmed);
-}
-
-/** Node-only SHA-256 helper. Browser clients should use Web Crypto. */
-export function hashCanonical(canonical: string): string {
-  return createHash("sha256").update(canonical, "utf8").digest("hex");
 }

@@ -124,7 +124,20 @@ export function buildExportDocument(
         .filter((quote) => quote.length > 0),
     }));
 
+  const briefSections: ExportSectionNode[] = analysis.brief.map((section) => ({
+    type: "section",
+    id: `brief-${section.id}`,
+    heading: section.heading,
+    children: [
+      {
+        type: "paragraph",
+        text: section.body,
+      },
+    ],
+  }));
+
   const children: ExportSectionNode[] = [
+    ...briefSections,
     listSection(
       "confirmed-scope",
       "Confirmed scope",

@@ -2,11 +2,11 @@
 
 Public product: [https://briefready-tan.vercel.app](https://briefready-tan.vercel.app) — landing `/` → workspace `/app`.
 
-1. **Landing ceremony** — Open `/`. Scroll the film (or use the reduced-motion poster). Paste or keep the sample request → Analyse → lands on `/app?stage=analyse` with the request prefilled.
-2. **Analyse** — Click **Analyse request**. Inspect ledger, readiness, gap radar, unused clauses. Optional: **Recover unused clauses** when Azure is configured.
-3. **Protect** — Open stage 02. Seed baseline from the analysed request, paste a revised scope (e.g. add “admin dashboard”), **Compare scope**, read impact severity, **Sign Confirmed scope**, then **Verify**.
-4. **Resolve** — Open stage 03. Follow **Ask these N first**, choose conflict sides if any, answer questions → **Apply answers**, **Compose client message**.
-5. **Brief** — Open stage 04. Edit brief sections, build/confirm acceptance criteria, refresh work pack, **Export** TXT / DOCX / PDF (fingerprint included when signed).
+1. **Landing ceremony** — Open `/`. Scroll the film (or use the reduced-motion poster). Use **Sample** / **Detailed**, or paste your own request → **Analyse request** → lands on `/app?stage=analyse` with that request (prior draft ledger cleared).
+2. **Analyse** — Click **Analyse request**. Inspect ledger, readiness, gap radar, unused clauses. Optional: **Recover unused clauses** when an LLM provider is configured and hybrid mode is active.
+3. **Protect** — Open stage 02. Seed baseline from the analysed request, paste a revised scope (e.g. add “admin dashboard”), **Compare scope**, read **Impact severity**, optionally **Adopt revised analysis as current scope**, then **Sign Confirmed scope** and **Verify**.
+4. **Resolve** — Open stage 03. Follow **Ask these N first** and **Ask / resolve in this order**, choose conflict sides if any, answer questions → **Apply answers**, **Compose client message** (copy or download).
+5. **Brief** — Open stage 04. Edit brief sections, **Build proposed criteria** / confirm / reject, refresh work pack (JSON/Markdown download), **Export** TXT / DOCX / PDF (fingerprint only when signed).
 
 ## Principle reminder
 

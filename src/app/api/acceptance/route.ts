@@ -17,5 +17,5 @@ export async function POST(request: Request) {
     );
   }
 
-  return NextResponse.json(outcome.criteria);
+  return NextResponse.json({ criteria: outcome.criteria });
 }

@@ -131,6 +131,8 @@ export const analysisMetaSchema = z.object({
   azure_attempted: z.boolean(),
   azure_ok: z.boolean(),
   azure_error: z.string().nullable(),
+  provider_id: z.string().default("none"),
+  provider_ok: z.boolean().default(false),
   dropped_unverified: z.number().int(),
   demoted_to_unclear: z.number().int(),
   open_conflicts: z.number().int(),

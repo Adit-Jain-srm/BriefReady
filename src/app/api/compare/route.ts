@@ -21,5 +21,6 @@ export async function POST(req: Request) {
     report: outcome.report,
     baseline: outcome.baseline,
     revised: outcome.revised,
+    impact: outcome.impact,
   });
 }
