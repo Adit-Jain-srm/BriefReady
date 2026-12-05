@@ -28,3 +28,17 @@ export function buildUserPrompt(request: string): string {
     "Categories: deliverable|pages|feature|timeline|content|responsibility|constraint|budget|acceptance|design|audience|hosting|ambiguity|other",
   ].join("\n");
 }
+
+export function buildFocusedUserPrompt(
+  request: string,
+  clauses: readonly string[],
+): string {
+  return [
+    buildUserPrompt(request),
+    "",
+    "Recovery pass: propose candidates only for the listed unused clauses.",
+    "Do not repeat unrelated requirements and do not infer beyond these clauses.",
+    "Every non-missing source_quote must still be an exact contiguous substring of the delimited request.",
+    JSON.stringify({ unused_clauses: clauses }),
+  ].join("\n");
+}

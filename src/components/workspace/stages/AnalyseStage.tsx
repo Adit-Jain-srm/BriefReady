@@ -216,12 +216,25 @@ export function AnalyseStage() {
             </div>
 
             {unused > 0 && (
-              <div className="border border-line p-3 text-sm">
-                <p className="font-medium">Unused clauses</p>
-                <p className="mt-1 text-muted">
-                  Recovery pass available in a later wave — {unused} clause
-                  {unused === 1 ? "" : "s"} not yet linked to requirements.
+              <div className="space-y-2 border border-line p-3 text-sm">
+                <p className="font-medium">Unused clauses ({unused})</p>
+                <p className="text-muted">
+                  Run a bounded recovery pass (max 20 clauses) so the model can
+                  propose quotes for uncovered text. Engine still decides.
                 </p>
+                <button
+                  type="button"
+                  disabled={loading || result.meta.mode === "rules-only"}
+                  onClick={() => void analyse({ recover: true })}
+                  className="inline-flex min-h-11 items-center gap-2 border border-line px-4 text-sm disabled:opacity-40"
+                  title={
+                    result.meta.mode === "rules-only"
+                      ? "Recovery needs a configured LLM provider"
+                      : undefined
+                  }
+                >
+                  Recover unused clauses
+                </button>
               </div>
             )}
           </>

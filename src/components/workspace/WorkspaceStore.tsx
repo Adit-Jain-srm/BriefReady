@@ -176,7 +176,7 @@ type WorkspaceContextValue = {
   state: WorkspaceState;
   dispatch: React.Dispatch<Action>;
   setStage: (stage: WorkspaceStage) => void;
-  analyse: () => Promise<void>;
+  analyse: (opts?: { recover?: boolean }) => Promise<void>;
   compare: () => Promise<void>;
   submitReplies: () => Promise<void>;
   chooseConflict: (conflictId: string, sideIndex: number) => Promise<void>;
@@ -254,14 +254,17 @@ export function WorkspaceProvider({
     dispatch({ type: "SET_STAGE", stage });
   }, []);
 
-  const analyse = useCallback(async () => {
+  const analyse = useCallback(async (opts?: { recover?: boolean }) => {
     dispatch({ type: "SET_ERROR", error: null });
     dispatch({ type: "SET_LOADING", loading: true });
     try {
       const res = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ request: state.request }),
+        body: JSON.stringify({
+          request: state.request,
+          recover: opts?.recover === true,
+        }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Analysis failed");

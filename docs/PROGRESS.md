@@ -13,10 +13,9 @@
 
 | Wave | Scope | Status | Commit |
 |---|---|---|---|
-| F0 | PRODUCT/DESIGN/MOTION_THESIS, ESLint Reference ignore, draft v2 + v1 migration | Complete | pending push |
-| F1 | WorkspaceStore + stage rail + /app + compare/reply wire | Complete | pending push |
-| R3-1 | Impact on compare response | Complete (with F1) | pending push |
-| F2–F6 / R3 / X* | See plan | Pending | — |
+| F0 | PRODUCT/DESIGN/MOTION_THESIS, draft v2 | Complete | `11124c4` |
+| F1 + core R3/X packages | Stage rail + impact/graph/etc core | Complete | `5e7a5e0` |
+| F2–F6 / remaining UI + APIs + Vercel | Landing, export, providers, recovery, UI wire, deploy | Complete | pending |
 
 ## Backend wave status (complete)
 

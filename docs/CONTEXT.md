@@ -18,10 +18,9 @@
 ### Progress (2026-12-05)
 
 - Backend Waves 0–3 complete (see PROGRESS)
-- **F0** — PRODUCT/DESIGN/MOTION_THESIS, ESLint ignore Reference, draft v2 + v1 migration
-- **F1** — `/app` WorkspaceStore + Analyse→Protect→Resolve→Brief; compare/reply wired; impact on compare
-- Core modules ready: impact, snapshot, graph, clarify, acceptance, work-pack, compose, export
-- Next: F2 landing, X/R3 UI surfaces, export API, providers, Vercel, F6
+- Submission plan v2.1 waves F0–F6 + R3 + X* implemented
+- Public URL: https://briefready-tan.vercel.app
+- Judge path: `docs/JUDGE_WALKTHROUGH.md`
 
 ## Layout
 

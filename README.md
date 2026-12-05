@@ -67,13 +67,26 @@ If Azure is missing, times out, or fails: **rules-only** path still returns a fu
 
 ---
 
+## Product surfaces
+
+| Route | Role |
+|---|---|
+| `/` | Brand landing film → Analyse ceremony |
+| `/app?stage=` | Product workspace: Analyse → Protect → Resolve → Brief |
+
+See `PRODUCT.md`, `DESIGN.md`, and `docs/JUDGE_WALKTHROUGH.md`.
+
 ## API
 
 | Route | Purpose |
 |---|---|
-| `POST /api/analyze` | Full hybrid analysis |
-| `POST /api/compare` | Scope drift: baseline vs revised |
+| `POST /api/analyze` | Full hybrid analysis (`recover?: boolean`) |
+| `POST /api/compare` | Scope drift + impact report |
 | `POST /api/reply` | Quote-verified answer apply + conflict choice |
+| `POST /api/compose` | Safe client clarification message |
+| `POST /api/acceptance` | Proposed acceptance / DoD criteria |
+| `POST /api/work-pack` | Traceable tasks from Confirmed scope |
+| `POST /api/export` | TXT / DOCX / PDF download |
 
 ```mermaid
 flowchart LR
@@ -91,16 +104,13 @@ flowchart LR
 
 ```
 src/
-  core/       domain · evidence · rules · semantic · merge
-              conflicts · gaps · artifacts · drift · reply
-              readiness · coverage · pipeline
-  server/     usecases · providers/azure · privacy
-  app/api/    analyze · compare · reply
-  evals/      labelled cases + harness
-tests/
-  core/       firewall + wave invariants
-  api/        use-case contracts
-  evals/      eval green-gate
+  core/       firewall engine + impact · graph · clarify · snapshot
+              acceptance · work-pack · compose · export
+  server/     usecases · LlmProposalProvider (Azure + OpenAI-compatible)
+  app/        landing / · workspace /app · API routes
+  components/ workspace stages · landing film
+  evals/      labelled adversarial fixtures
+tests/        core · api · usecases · workspace · storage
 ```
 
 ---
@@ -115,10 +125,12 @@ npm run dev
 
 | Variable | Notes |
 |---|---|
-| `AZURE_OPENAI_API_KEY` | Required for hybrid mode |
+| `LLM_PROVIDER` | `azure` (default) or `openai` |
+| `AZURE_OPENAI_API_KEY` | Required for Azure hybrid mode |
 | `AZURE_OPENAI_BASE_URL` or `AZURE_OPENAI_ENDPOINT` | Foundry / OpenAI-compatible v1 root |
 | `AZURE_OPENAI_DEPLOYMENT` | Chat deployment / model name |
-| `BRIEFREADY_FORCE_RULES=1` | Force rules-only (skip Azure) |
+| `OPENAI_BASE_URL` / `OPENAI_API_KEY` / `OPENAI_MODEL` | When `LLM_PROVIDER=openai` |
+| `BRIEFREADY_FORCE_RULES=1` | Force rules-only (skip LLM) |
 
 No credentials → rules-only. Keys never ship to the client.
 

@@ -1,5 +1,15 @@
 import { azureProposalSchema, type AzureProposalParsed } from "./schema";
-import { SYSTEM_PROMPT, buildUserPrompt } from "./prompt";
+import {
+  SYSTEM_PROMPT,
+  buildFocusedUserPrompt,
+  buildUserPrompt,
+} from "./prompt";
+import type {
+  LlmProposalOptions,
+  LlmProposalResult,
+} from "@/server/providers/types";
+
+export const PROPOSAL_TIMEOUT_MS = 25_000;
 
 export interface AzureConfig {
   /** OpenAI-compatible chat completions URL (.../openai/v1/chat/completions) */
@@ -35,9 +45,7 @@ export function getAzureConfig(): AzureConfig | null {
   };
 }
 
-export type AzureFetchResult =
-  | { ok: true; proposal: AzureProposalParsed }
-  | { ok: false; error: string };
+export type AzureFetchResult = LlmProposalResult;
 
 function extractJson(text: string): unknown {
   const trimmed = text.trim();
@@ -57,7 +65,11 @@ async function callOnce(
   config: AzureConfig,
   request: string,
   signal: AbortSignal,
+  focusClauses?: readonly string[],
 ): Promise<AzureProposalParsed> {
+  const prompt = focusClauses?.length
+    ? buildFocusedUserPrompt(request, focusClauses)
+    : buildUserPrompt(request);
   const res = await fetch(config.chatUrl, {
     method: "POST",
     headers: {
@@ -69,7 +81,7 @@ async function callOnce(
       model: config.deployment,
       messages: [
         { role: "system", content: SYSTEM_PROMPT },
-        { role: "user", content: buildUserPrompt(request) },
+        { role: "user", content: prompt },
       ],
       response_format: { type: "json_object" },
       max_completion_tokens: 2500,
@@ -102,6 +114,7 @@ async function callOnce(
  */
 export async function fetchAzureProposal(
   request: string,
+  options: LlmProposalOptions = {},
 ): Promise<AzureFetchResult> {
   const config = getAzureConfig();
   if (!config) {
@@ -109,11 +122,20 @@ export async function fetchAzureProposal(
   }
 
   let lastError = "unknown";
+  const timeoutMs = Math.min(
+    Math.max(options.timeoutMs ?? PROPOSAL_TIMEOUT_MS, 1_000),
+    PROPOSAL_TIMEOUT_MS,
+  );
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25_000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const proposal = await callOnce(config, request, controller.signal);
+      const proposal = await callOnce(
+        config,
+        request,
+        controller.signal,
+        options.focusClauses,
+      );
       return { ok: true, proposal };
     } catch (err) {
       lastError = err instanceof Error ? err.message : String(err);

@@ -1,26 +1,34 @@
+import { z } from "zod";
 import {
   analyzeInputSchema,
   analyzeRequest,
   analysisResultSchema,
   MAX_REQUEST_CHARS,
+  type AnalyzeOptions,
   type AnalysisResult,
   type AzureProposal,
 } from "@/core";
-import { fetchAzureProposal } from "@/server/providers/azure";
+import { getProposalProvider } from "@/server/providers";
 import { repairFailedQuotes } from "@/server/providers/azure/quote-repair";
 import { redactPii, restorePiiDeep } from "@/server/privacy/redact";
+
+const analyzeUseCaseInputSchema = analyzeInputSchema.extend({
+  recover: z.boolean().optional(),
+});
+
+const MAX_RECOVERY_CLAUSES = 20;
 
 export type AnalyzeUseCaseResult =
   | { ok: true; result: AnalysisResult }
   | { ok: false; status: number; error: string };
 
 /**
- * Application use-case: validate → redact for Azure → propose → restore → analyze original.
+ * Application use-case: validate → redact → propose → restore → analyze original.
  */
 export async function runAnalyze(
   body: unknown,
 ): Promise<AnalyzeUseCaseResult> {
-  const parsed = analyzeInputSchema.safeParse(body);
+  const parsed = analyzeUseCaseInputSchema.safeParse(body);
   if (!parsed.success) {
     return {
       ok: false,
@@ -47,38 +55,47 @@ export async function runAnalyze(
   let quoteRepairAttempted = false;
   let quoteRepairFixed = 0;
 
-  const configPresent = Boolean(
-    process.env.AZURE_OPENAI_API_KEY &&
-      (process.env.AZURE_OPENAI_BASE_URL ||
-        process.env.AZURE_OPENAI_ENDPOINT) &&
-      (process.env.AZURE_OPENAI_DEPLOYMENT ||
-        process.env.AZURE_OPENAI_CHAT_DEPLOYMENT),
-  );
+  const provider = getProposalProvider();
+  const forceRules = process.env.BRIEFREADY_FORCE_RULES === "1";
+  const configPresent = provider?.configured ?? false;
 
-  if (configPresent && process.env.BRIEFREADY_FORCE_RULES !== "1") {
+  if (forceRules) {
+    azureAttempted = false;
+    azureError = "Rules-only mode forced";
+  } else if (configPresent && provider) {
     azureAttempted = true;
-    const azureResult = await fetchAzureProposal(redacted);
+    const azureResult = await provider.propose(redacted);
     if (azureResult.ok) {
       azureOk = true;
-      const repair = await repairFailedQuotes(redacted, azureResult.proposal);
-      quoteRepairAttempted = repair.attempted;
-      quoteRepairFixed = repair.fixed;
-      // Repair failures stay on quote_repair_* meta; do not paint a successful
-      // Azure proposal as azure_error.
-      azureProposal = restorePiiDeep(repair.proposal, map);
+      if (provider.kind === "azure") {
+        const repair = await repairFailedQuotes(
+          redacted,
+          azureResult.proposal,
+        );
+        quoteRepairAttempted = repair.attempted;
+        quoteRepairFixed = repair.fixed;
+        // Repair failures stay on quote_repair_* meta; do not paint a
+        // successful provider proposal as azure_error.
+        azureProposal = restorePiiDeep(repair.proposal, map);
+      } else {
+        azureProposal = restorePiiDeep(azureResult.proposal, map);
+      }
     } else {
       azureError = azureResult.error;
     }
+  } else if (!provider) {
+    azureAttempted = false;
+    azureError = `Unsupported LLM_PROVIDER: ${process.env.LLM_PROVIDER}`;
   } else if (!configPresent) {
     azureAttempted = false;
-    azureError = "Azure OpenAI is not configured";
-  } else {
-    azureAttempted = false;
-    azureError = "Rules-only mode forced";
+    azureError =
+      provider.kind === "azure"
+        ? "Azure OpenAI is not configured"
+        : "OpenAI-compatible provider is not configured";
   }
 
   try {
-    const result = analyzeRequest(original, {
+    const analysisOptions = (): AnalyzeOptions => ({
       azureProposal,
       azureAttempted,
       azureOk,
@@ -87,6 +104,46 @@ export async function runAnalyze(
       quoteRepairAttempted,
       quoteRepairFixed,
     });
+    let result = analyzeRequest(original, analysisOptions());
+
+    if (
+      parsed.data.recover === true &&
+      provider?.configured &&
+      !forceRules &&
+      azureOk &&
+      result.coverage.unused.length > 0
+    ) {
+      const recoverySource = result.coverage.unused
+        .slice(0, MAX_RECOVERY_CLAUSES)
+        .map((clause) => clause.text)
+        .join("\n");
+      const recoveryRedaction = redactPii(recoverySource);
+      const focusedClauses = recoveryRedaction.text
+        .split("\n")
+        .map((clause) => clause.trim())
+        .filter((clause) => clause.length > 0);
+      const recovery = await provider.propose(recoveryRedaction.text, {
+        focusClauses: focusedClauses,
+      });
+
+      if (recovery.ok) {
+        const recoveredProposal = restorePiiDeep(
+          recovery.proposal,
+          recoveryRedaction.map,
+        );
+        azureProposal = {
+          candidates: [
+            ...(azureProposal?.candidates ?? []),
+            ...recoveredProposal.candidates,
+          ],
+          questions: [
+            ...(azureProposal?.questions ?? []),
+            ...(recoveredProposal.questions ?? []),
+          ],
+        };
+        result = analyzeRequest(original, analysisOptions());
+      }
+    }
 
     const validated = analysisResultSchema.safeParse(result);
     if (!validated.success) {

@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import {
   MAX_REQUEST_CHARS,
   MIN_REQUEST_CHARS,
 } from "@/lib/engine";
+import { hashConfirmedScope } from "@/lib/snapshot-hash";
 import { cn } from "@/lib/utils";
 import { useWorkspace } from "../WorkspaceStore";
 
@@ -19,6 +21,8 @@ export function ProtectStage() {
     error,
     snapshot,
   } = state;
+  const [verifyMsg, setVerifyMsg] = useState<string | null>(null);
+  const [signing, setSigning] = useState(false);
 
   const baseLen = protectBaseline.trim().length;
   const revLen = protectRevision.trim().length;
@@ -28,6 +32,54 @@ export function ProtectStage() {
     baseLen <= MAX_REQUEST_CHARS &&
     revLen <= MAX_REQUEST_CHARS;
 
+  const signScope = async () => {
+    if (!result) return;
+    setSigning(true);
+    setVerifyMsg(null);
+    try {
+      const hash = await hashConfirmedScope(result);
+      const claimKeys = result.requirements
+        .filter((r) => r.status === "confirmed")
+        .map((r) => r.claim_key)
+        .sort();
+      dispatch({
+        type: "SET_SNAPSHOT",
+        snapshot: {
+          hash,
+          createdAt: new Date().toISOString(),
+          claimKeys,
+        },
+      });
+      setVerifyMsg("Scope signed from Confirmed ledger.");
+    } catch (err) {
+      setVerifyMsg(err instanceof Error ? err.message : "Sign failed");
+    } finally {
+      setSigning(false);
+    }
+  };
+
+  const verifyScope = async () => {
+    if (!result || !snapshot) {
+      setVerifyMsg("Analyse and sign a scope first.");
+      return;
+    }
+    setSigning(true);
+    try {
+      const hash = await hashConfirmedScope(result);
+      if (hash === snapshot.hash) {
+        setVerifyMsg("Verified — Confirmed scope matches signature.");
+      } else {
+        setVerifyMsg(
+          "Scope changed since signature — Confirmed ledger no longer matches.",
+        );
+      }
+    } catch (err) {
+      setVerifyMsg(err instanceof Error ? err.message : "Verify failed");
+    } finally {
+      setSigning(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -35,8 +87,7 @@ export function ProtectStage() {
           Compare and preserve scope
         </h2>
         <p className="text-sm text-muted">
-          Diff a baseline request against a revision. Sign Confirmed scope when
-          ready (snapshot wave).
+          Diff baseline vs revision, review impact, then sign Confirmed scope.
         </p>
       </div>
 
@@ -92,7 +143,10 @@ export function ProtectStage() {
             type="button"
             className="min-h-11 border border-line px-4 text-sm text-muted"
             onClick={() =>
-              dispatch({ type: "SET_PROTECT_BASELINE", value: result.original_request })
+              dispatch({
+                type: "SET_PROTECT_BASELINE",
+                value: result.original_request,
+              })
             }
           >
             Use analysed request as baseline
@@ -128,7 +182,7 @@ export function ProtectStage() {
               </p>
               <ul className="mt-2 list-inside list-disc text-muted">
                 {protectCompare.impact.risk_flags.slice(0, 6).map((f) => (
-                  <li key={f.code}>{f.message}</li>
+                  <li key={f.code + f.message}>{f.message}</li>
                 ))}
               </ul>
             </div>
@@ -157,13 +211,42 @@ export function ProtectStage() {
         </div>
       )}
 
-      <div className="border border-dashed border-line p-4 text-sm text-muted">
-        <p className="font-medium text-ink">Signed scope snapshot</p>
-        <p className="mt-1">
-          {snapshot
-            ? `Signed ${snapshot.createdAt} · ${snapshot.hash.slice(0, 16)}…`
-            : "Sign / verify lands in the snapshot wave — placeholder ready."}
+      <div className="space-y-3 border border-line p-4">
+        <p className="font-medium text-sm">Signed scope snapshot</p>
+        <p className="text-sm text-muted">
+          Hash is SHA-256 of the Confirmed ledger only — never free-edited brief
+          prose.
         </p>
+        {snapshot ? (
+          <p className="font-mono text-xs break-all">
+            {snapshot.hash}
+            <span className="mt-1 block text-muted">
+              {snapshot.createdAt} · {snapshot.claimKeys.length} claims
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm text-muted">No signature yet.</p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={!result || signing}
+            onClick={() => void signScope()}
+            className="inline-flex min-h-11 items-center gap-2 bg-ink px-4 text-sm text-paper disabled:opacity-40"
+          >
+            {signing ? <CircleNotch size={16} className="animate-spin" /> : null}
+            Sign Confirmed scope
+          </button>
+          <button
+            type="button"
+            disabled={!result || !snapshot || signing}
+            onClick={() => void verifyScope()}
+            className="min-h-11 border border-line px-4 text-sm disabled:opacity-40"
+          >
+            Verify
+          </button>
+        </div>
+        {verifyMsg && <p className="text-sm">{verifyMsg}</p>}
       </div>
     </div>
   );

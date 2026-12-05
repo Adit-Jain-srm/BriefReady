@@ -1,12 +1,35 @@
 "use client";
 
-import { CheckCircle, CircleNotch, Copy, WarningCircle } from "@phosphor-icons/react";
+import { useMemo, useState } from "react";
+import {
+  CheckCircle,
+  CircleNotch,
+  Copy,
+  WarningCircle,
+} from "@phosphor-icons/react";
+import {
+  buildDependencyGraph,
+  topoOrder,
+} from "@/core/dependencies/graph";
+import { optimizeClarifications } from "@/core/clarification/optimize";
 import { copyText } from "@/lib/clipboard";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function ResolveStage() {
   const { state, dispatch, submitReplies, chooseConflict } = useWorkspace();
   const { result, replyAnswers, loading, error, copied } = state;
+  const [composer, setComposer] = useState<string | null>(null);
+  const [composeLoading, setComposeLoading] = useState(false);
+
+  const plan = useMemo(
+    () => (result ? optimizeClarifications(result) : null),
+    [result],
+  );
+  const order = useMemo(() => {
+    if (!result) return [] as string[];
+    const graph = buildDependencyGraph(result);
+    return topoOrder(graph) ?? graph.nodes.map((n) => n.id);
+  }, [result]);
 
   if (!result) {
     return (
@@ -20,6 +43,33 @@ export function ResolveStage() {
     .map((q, i) => `${i + 1}. ${q.question}`)
     .join("\n");
 
+  const composeMessage = async () => {
+    setComposeLoading(true);
+    try {
+      const res = await fetch("/api/compose", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          analysis: result,
+          question_ids: plan?.question_ids,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Compose failed");
+      const body =
+        typeof data.message?.body === "string"
+          ? data.message.body
+          : typeof data.body === "string"
+            ? data.body
+            : JSON.stringify(data, null, 2);
+      setComposer(body);
+    } catch (err) {
+      setComposer(err instanceof Error ? err.message : "Compose failed");
+    } finally {
+      setComposeLoading(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -27,8 +77,8 @@ export function ResolveStage() {
           Ask and resolve
         </h2>
         <p className="text-sm text-muted">
-          Choose conflict sides, answer clarifications, then re-audit. Graph and
-          composer arrive in later waves.
+          Choose conflict sides, follow the minimum clarification set, compose a
+          client message, then re-audit.
         </p>
       </div>
 
@@ -37,6 +87,36 @@ export function ResolveStage() {
           <WarningCircle size={18} className="shrink-0" />
           {error}
         </p>
+      )}
+
+      {plan && plan.question_ids.length > 0 && (
+        <section className="border border-line bg-surface p-4">
+          <h3 className="text-sm font-semibold">
+            Ask these {plan.question_ids.length} first
+          </h3>
+          <p className="mt-1 text-xs text-muted">
+            Target {plan.target_band} · estimated score {plan.estimated_score}
+          </p>
+          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
+            {plan.question_ids.map((id) => {
+              const q = result.questions.find((x) => x.id === id);
+              return <li key={id}>{q?.question ?? id}</li>;
+            })}
+          </ol>
+        </section>
+      )}
+
+      {order.length > 0 && (
+        <section className="border border-line p-4">
+          <h3 className="text-sm font-semibold">Dependency order</h3>
+          <ol className="mt-3 max-h-48 list-decimal space-y-1 overflow-y-auto pl-5 text-sm text-muted">
+            {order.slice(0, 24).map((nodeId) => (
+              <li key={nodeId} className="font-mono text-xs text-ink">
+                {nodeId}
+              </li>
+            ))}
+          </ol>
+        </section>
       )}
 
       {result.conflicts.length > 0 && (
@@ -60,9 +140,7 @@ export function ResolveStage() {
                       onClick={() => void chooseConflict(c.id, idx)}
                       className="flex min-h-11 w-full items-start gap-2 border border-line px-3 py-2 text-left text-sm transition hover:border-ink disabled:opacity-40"
                     >
-                      <span className="font-mono text-xs text-muted">
-                        {idx}
-                      </span>
+                      <span className="font-mono text-xs text-muted">{idx}</span>
                       <span>
                         {side.title}
                         <span className="mt-0.5 block font-mono text-[12px] text-muted">
@@ -112,6 +190,9 @@ export function ResolveStage() {
               <div className="mb-1.5 flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-muted">
                 <span>P{q.priority}</span>
                 <span>{q.addresses}</span>
+                {plan?.question_ids.includes(q.id) && (
+                  <span className="text-ink">priority ask</span>
+                )}
               </div>
               <p className="text-sm">{q.question}</p>
               <textarea
@@ -131,27 +212,67 @@ export function ResolveStage() {
           ))
         )}
 
-        <button
-          type="button"
-          disabled={loading || result.questions.length === 0}
-          onClick={() => void submitReplies()}
-          className="inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper disabled:opacity-40"
-        >
-          {loading ? (
-            <>
-              <CircleNotch size={18} className="animate-spin" />
-              Applying…
-            </>
-          ) : (
-            <>Apply answers</>
-          )}
-        </button>
-      </section>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={loading || result.questions.length === 0}
+            onClick={() => void submitReplies()}
+            className="inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper disabled:opacity-40"
+          >
+            {loading ? (
+              <>
+                <CircleNotch size={18} className="animate-spin" />
+                Applying…
+              </>
+            ) : (
+              <>Apply answers</>
+            )}
+          </button>
+          <button
+            type="button"
+            disabled={composeLoading || result.questions.length === 0}
+            onClick={() => void composeMessage()}
+            className="inline-flex min-h-11 items-center gap-2 border border-line px-4 text-sm disabled:opacity-40"
+          >
+            {composeLoading ? (
+              <CircleNotch size={16} className="animate-spin" />
+            ) : null}
+            Compose client message
+          </button>
+        </div>
 
-      <div className="border border-dashed border-line p-4 text-sm text-muted">
-        Dependency order, minimum clarification set, and client composer UI
-        placeholders — core modules land in R3/X waves.
-      </div>
+        {composer && (
+          <div className="space-y-2">
+            <textarea
+              readOnly
+              value={composer}
+              rows={8}
+              className="w-full border border-line bg-surface p-3 font-mono text-xs"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                const ok = await copyText(composer);
+                if (ok) {
+                  dispatch({ type: "SET_COPIED", copied: "composer" });
+                  setTimeout(
+                    () => dispatch({ type: "SET_COPIED", copied: null }),
+                    1800,
+                  );
+                }
+              }}
+              className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 text-sm"
+            >
+              {copied === "composer" ? (
+                <CheckCircle size={16} />
+              ) : (
+                <Copy size={16} />
+              )}
+              Copy message
+            </button>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

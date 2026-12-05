@@ -57,3 +57,5 @@ Reference/*/
 # Debug scratch
 scripts/debug-*.mts
 scripts/debug-*.ts
+
+.vercel
