@@ -29,7 +29,7 @@ export function EvidencePane({
   return (
     <div
       className={cn(
-        "border-y border-line py-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap",
+        "bg-surface border border-line p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap",
         className,
       )}
     >

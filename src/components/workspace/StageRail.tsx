@@ -26,16 +26,11 @@ export function StageRail({
                 className={cn(
                   "flex w-full flex-col items-start gap-0.5 border-b-2 px-2 py-3 text-left transition-colors",
                   active
-                    ? "border-brand text-ink"
+                    ? "border-ink text-ink"
                     : "border-transparent text-muted hover:text-ink",
                 )}
               >
-                <span
-                  className={cn(
-                    "font-mono text-[10px] tracking-[0.16em]",
-                    active && "text-brand",
-                  )}
-                >
+                <span className="font-mono text-[10px] tracking-[0.16em]">
                   {s.num}
                 </span>
                 <span className="text-sm font-semibold tracking-tight">

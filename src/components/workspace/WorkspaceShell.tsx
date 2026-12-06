@@ -63,7 +63,7 @@ function WorkspaceInner() {
       <header className="border-b border-line bg-paper">
         <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-5 md:px-6">
           <div>
-            <p className="font-mono text-[10px] tracking-[0.14em] text-muted">
+            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
               BriefReady · case file
             </p>
             <h1 className="mt-1 font-sans text-xl font-semibold leading-tight tracking-[-0.025em] md:text-2xl">
