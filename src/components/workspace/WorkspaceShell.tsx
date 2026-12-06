@@ -60,13 +60,13 @@ function WorkspaceInner() {
 
   return (
     <div className="flex flex-1 flex-col">
-      <header className="border-b border-line">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-4 md:px-6">
+      <header className="border-b border-line bg-paper">
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-5 md:px-6">
           <div>
-            <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-              BriefReady
+            <p className="font-mono text-[10px] tracking-[0.14em] text-muted">
+              BriefReady · case file
             </p>
-            <h1 className="text-lg font-semibold tracking-tight md:text-xl">
+            <h1 className="mt-1 font-sans text-xl font-semibold leading-tight tracking-[-0.025em] md:text-2xl">
               From vague requests to verified expectations
             </h1>
           </div>
@@ -102,17 +102,19 @@ function WorkspaceInner() {
       )}
 
       <main className="mx-auto grid w-full max-w-[1400px] flex-1 gap-6 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
-        <div className="min-w-0">
+        <div key={state.stage} className="workspace-stage-enter min-w-0">
           {state.stage === "analyse" && <AnalyseStage />}
           {state.stage === "protect" && <ProtectStage />}
           {state.stage === "resolve" && <ResolveStage />}
           {state.stage === "brief" && <BriefStage />}
         </div>
 
-        <aside className="flex flex-col gap-2 lg:sticky lg:top-4 lg:self-start">
-          <h2 className="text-sm font-semibold tracking-tight">Evidence</h2>
-          <p className="text-xs text-muted">
-            Original request — immutable while you edit generated artefacts.
+        <aside className="flex flex-col gap-2 lg:sticky lg:top-4 lg:self-start lg:border-l lg:border-line lg:pl-5">
+          <h2 className="font-mono text-[11px] font-medium tracking-[0.12em] text-ink">
+            Evidence archive
+          </h2>
+          <p className="font-mono text-[11px] leading-relaxed text-muted">
+            Immutable record of the original request and captured replies.
           </p>
           {evidenceText.trim() ? (
             <EvidencePane text={evidenceText} highlight={highlight} />

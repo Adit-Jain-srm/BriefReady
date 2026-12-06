@@ -14,23 +14,28 @@ export function StageRail({
 
   return (
     <nav aria-label="Workflow stages" className="border-b border-line">
-      <ol className="mx-auto flex max-w-[1400px] flex-wrap gap-1 px-4 md:px-6">
+      <ol className="mx-auto grid max-w-[1400px] grid-cols-2 gap-1 px-4 sm:grid-cols-4 md:px-6">
         {WORKSPACE_STAGES.map((s) => {
           const active = state.stage === s.id;
           return (
-            <li key={s.id} className="flex-1 min-w-[8rem]">
+            <li key={s.id}>
               <button
                 type="button"
                 onClick={() => onNavigate(s.id)}
                 aria-current={active ? "step" : undefined}
                 className={cn(
-                  "flex w-full flex-col items-start gap-0.5 border-b-2 px-2 py-3 text-left transition",
+                  "flex w-full flex-col items-start gap-0.5 border-b-2 px-2 py-3 text-left transition-colors",
                   active
-                    ? "border-ink text-ink"
+                    ? "border-brand text-ink"
                     : "border-transparent text-muted hover:text-ink",
                 )}
               >
-                <span className="font-mono text-[10px] tracking-[0.16em]">
+                <span
+                  className={cn(
+                    "font-mono text-[10px] tracking-[0.16em]",
+                    active && "text-brand",
+                  )}
+                >
                   {s.num}
                 </span>
                 <span className="text-sm font-semibold tracking-tight">

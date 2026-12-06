@@ -19,7 +19,7 @@ export function EvidencePane({
     const { start, end } = highlight;
     return [
       <span key="a">{text.slice(0, start)}</span>,
-      <mark key="m" className="mark-evidence rounded-sm px-0.5">
+      <mark key="m" className="mark-evidence rounded-[2px] px-0.5">
         {text.slice(start, end)}
       </mark>,
       <span key="b">{text.slice(end)}</span>,
@@ -29,7 +29,7 @@ export function EvidencePane({
   return (
     <div
       className={cn(
-        "border border-line bg-surface p-4 text-sm leading-relaxed whitespace-pre-wrap font-mono text-[13px]",
+        "border-y border-line py-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap",
         className,
       )}
     >

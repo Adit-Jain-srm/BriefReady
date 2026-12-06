@@ -9,10 +9,7 @@ import {
 import { hashConfirmedScope } from "@/lib/snapshot-hash";
 import { sfxConfirm } from "@/lib/sfx";
 import { cn } from "@/lib/utils";
-import {
-  requirementStatusTone,
-  statusToneClass,
-} from "../statusStyles";
+import { statusToneClass } from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function ProtectStage() {
@@ -73,10 +70,10 @@ export function ProtectStage() {
     try {
       const hash = await hashConfirmedScope(result);
       if (hash === snapshot.hash) {
-        setVerifyMsg("Verified — Confirmed scope matches signature.");
+        setVerifyMsg("Verified. Confirmed scope matches signature.");
       } else {
         setVerifyMsg(
-          "Scope changed since signature — Confirmed ledger no longer matches.",
+          "Scope changed since signature. Confirmed ledger no longer matches.",
         );
       }
     } catch (err) {
@@ -90,10 +87,11 @@ export function ProtectStage() {
     <div className="flex flex-col gap-6">
       <div>
         <h2 className="text-base font-semibold tracking-tight">
-          Compare and preserve scope
+          Protect the agreed scope
         </h2>
         <p className="text-sm text-muted">
-          Diff baseline vs revision, review impact, then sign Confirmed scope.
+          Sign the agreed scope after Brief. Compare future requests against the
+          signed baseline to surface drift and impact.
         </p>
       </div>
 
@@ -168,13 +166,13 @@ export function ProtectStage() {
       )}
 
       {protectCompare && (
-        <div className="space-y-4 border border-line bg-surface p-4">
+        <div className="space-y-4 border border-line border-l-2 border-l-danger bg-surface p-4">
           <div className="flex flex-wrap gap-3 text-sm">
             <span>
               Readiness {protectCompare.report.readiness_before.score} →{" "}
               {protectCompare.report.readiness_after.score}
             </span>
-            <span className="text-muted">
+            <span className="text-danger">
               +{protectCompare.report.summary.added} / −
               {protectCompare.report.summary.removed} / Δ
               {protectCompare.report.summary.changed} / !
@@ -183,7 +181,7 @@ export function ProtectStage() {
           </div>
           {protectCompare.impact && (
             <div className="border-t border-line pt-3 text-sm">
-              <p className="font-medium">
+              <p className="font-medium text-danger">
                 Impact severity: {protectCompare.impact.severity}
               </p>
               <ul className="mt-2 list-inside list-disc text-muted">
@@ -201,14 +199,7 @@ export function ProtectStage() {
                   key={`${item.kind}-${item.claim_key}`}
                   className="border-b border-line py-2 last:border-0"
                 >
-                  <span
-                    className={cn(
-                      statusToneClass(
-                        requirementStatusTone(item.kind),
-                      ),
-                      "mr-2 text-[11px] uppercase tracking-[0.12em]",
-                    )}
-                  >
+                  <span className="mr-2 text-[11px] uppercase tracking-[0.12em] text-danger">
                     {item.kind}
                   </span>
                   <span className="font-mono text-xs">{item.claim_key}</span>
@@ -236,25 +227,28 @@ export function ProtectStage() {
               type: "SET_PROTECT_BASELINE",
               value: protectCompare.revised.original_request,
             });
-            dispatch({ type: "SET_TOAST", toast: "Adopted revised analysis as current scope." });
+            dispatch({
+              type: "SET_TOAST",
+              toast: "Adopted revised analysis as current scope.",
+            });
           }}
         >
           Adopt revised analysis as current scope
         </button>
       )}
 
-      <div className="space-y-3 border border-line p-4">
+      <div className="space-y-3 border border-brand p-4">
         <p
           className={cn(
             statusToneClass("protect"),
             "text-sm font-medium",
           )}
         >
-          Signed scope snapshot
+          Scope fingerprint
         </p>
         <p className="text-sm text-muted">
-          Hash is SHA-256 of the Confirmed ledger only — never free-edited brief
-          prose.
+          Hash is SHA-256 of the Confirmed ledger only. It never uses
+          free-edited brief prose.
         </p>
         {snapshot ? (
           <p
@@ -276,10 +270,10 @@ export function ProtectStage() {
             type="button"
             disabled={!result || signing}
             onClick={() => void signScope()}
-            className="inline-flex min-h-11 items-center gap-2 bg-brand px-4 text-sm text-paper focus-visible:outline-brand disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[2px] border border-brand bg-brand px-4 text-sm text-paper transition-colors enabled:hover:border-brand-hover enabled:hover:bg-brand-hover focus-visible:outline-brand disabled:opacity-40"
           >
             {signing ? <CircleNotch size={16} className="animate-spin" /> : null}
-            Sign Confirmed scope
+            Sign scope
           </button>
           <button
             type="button"

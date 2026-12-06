@@ -84,7 +84,7 @@ export function AnalyseStage() {
             type="button"
             disabled={loading || len < MIN_REQUEST_CHARS || tooLong}
             onClick={() => void analyse()}
-            className="inline-flex min-h-11 items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper transition enabled:hover:opacity-90 enabled:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-2 rounded-[2px] border border-brand bg-brand px-5 py-2.5 text-sm font-medium text-paper transition enabled:hover:border-brand-hover enabled:hover:bg-brand-hover enabled:active:scale-[0.98] focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? (
               <>

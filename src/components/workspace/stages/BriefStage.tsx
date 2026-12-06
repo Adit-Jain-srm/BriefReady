@@ -351,7 +351,7 @@ export function BriefStage() {
       <section className="space-y-3 border border-line p-4">
         <h3 className="text-sm font-semibold">Export</h3>
         {snapshot && (
-          <p className="font-mono text-[11px] text-muted break-all">
+          <p className="break-all font-mono text-[11px] text-brand">
             Fingerprint {snapshot.hash}
           </p>
         )}
@@ -362,7 +362,7 @@ export function BriefStage() {
               type="button"
               disabled={!!exporting}
               onClick={() => void download(format)}
-              className="inline-flex min-h-11 items-center gap-2 bg-ink px-4 text-sm uppercase tracking-[0.08em] text-paper disabled:opacity-40"
+              className="inline-flex min-h-11 items-center gap-2 rounded-[2px] border border-brand bg-brand px-4 text-sm uppercase tracking-[0.08em] text-paper transition-colors enabled:hover:border-brand-hover enabled:hover:bg-brand-hover focus-visible:outline-brand disabled:opacity-40"
             >
               {exporting === format ? (
                 <CircleNotch size={16} className="animate-spin" />

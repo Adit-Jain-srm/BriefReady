@@ -2,6 +2,7 @@
 
 :root {
   --brand: #5b3d8f;
+  --brand-hover: #493073;
   --confirmed: #1f7a4d;
   --danger: #b42318;
   --radius: 2px;
@@ -37,6 +38,7 @@
   --color-line: var(--line);
   --color-surface: var(--surface);
   --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
   --color-confirmed: var(--confirmed);
   --color-danger: var(--danger);
   --font-sans: var(--font-ibm-sans), ui-sans-serif, system-ui, sans-serif;
@@ -73,4 +75,26 @@ body {
 .mark-evidence {
   background: color-mix(in srgb, var(--ink) 12%, transparent);
   box-decoration-break: clone;
+}
+
+@keyframes workspace-stage-enter {
+  from {
+    opacity: 0.72;
+    transform: translateY(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.workspace-stage-enter {
+  animation: workspace-stage-enter 180ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-stage-enter {
+    animation: none;
+  }
 }

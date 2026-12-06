@@ -330,7 +330,7 @@ export function ResolveStage() {
             type="button"
             disabled={loading || result.questions.length === 0}
             onClick={() => void submitReplies()}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 bg-ink px-5 py-2.5 text-sm font-medium text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[2px] border border-brand bg-brand px-5 py-2.5 text-sm font-medium text-paper transition-colors enabled:hover:border-brand-hover enabled:hover:bg-brand-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? (
               <>
