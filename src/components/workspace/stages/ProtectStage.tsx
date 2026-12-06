@@ -8,6 +8,10 @@ import {
 } from "@/lib/engine";
 import { hashConfirmedScope } from "@/lib/snapshot-hash";
 import { cn } from "@/lib/utils";
+import {
+  requirementStatusTone,
+  statusToneClass,
+} from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function ProtectStage() {
@@ -197,8 +201,10 @@ export function ProtectStage() {
                 >
                   <span
                     className={cn(
+                      statusToneClass(
+                        requirementStatusTone(item.kind),
+                      ),
                       "mr-2 text-[11px] uppercase tracking-[0.12em]",
-                      item.kind === "conflicted" ? "text-ink" : "text-muted",
                     )}
                   >
                     {item.kind}
@@ -236,13 +242,25 @@ export function ProtectStage() {
       )}
 
       <div className="space-y-3 border border-line p-4">
-        <p className="font-medium text-sm">Signed scope snapshot</p>
+        <p
+          className={cn(
+            statusToneClass("protect"),
+            "text-sm font-medium",
+          )}
+        >
+          Signed scope snapshot
+        </p>
         <p className="text-sm text-muted">
           Hash is SHA-256 of the Confirmed ledger only — never free-edited brief
           prose.
         </p>
         {snapshot ? (
-          <p className="font-mono text-xs break-all">
+          <p
+            className={cn(
+              statusToneClass("protect"),
+              "break-all font-mono text-xs",
+            )}
+          >
             {snapshot.hash}
             <span className="mt-1 block text-muted">
               {snapshot.createdAt} · {snapshot.claimKeys.length} claims
@@ -256,7 +274,7 @@ export function ProtectStage() {
             type="button"
             disabled={!result || signing}
             onClick={() => void signScope()}
-            className="inline-flex min-h-11 items-center gap-2 bg-ink px-4 text-sm text-paper disabled:opacity-40"
+            className="inline-flex min-h-11 items-center gap-2 bg-brand px-4 text-sm text-paper focus-visible:outline-brand disabled:opacity-40"
           >
             {signing ? <CircleNotch size={16} className="animate-spin" /> : null}
             Sign Confirmed scope
@@ -265,7 +283,10 @@ export function ProtectStage() {
             type="button"
             disabled={!result || !snapshot || signing}
             onClick={() => void verifyScope()}
-            className="min-h-11 border border-line px-4 text-sm disabled:opacity-40"
+            className={cn(
+              statusToneClass("protect"),
+              "min-h-11 border border-brand px-4 text-sm focus-visible:outline-brand disabled:opacity-40",
+            )}
           >
             Verify
           </button>

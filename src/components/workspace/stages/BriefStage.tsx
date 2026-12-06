@@ -7,6 +7,10 @@ import { buildWorkPack } from "@/core/work-pack/build";
 import { briefToPlainText } from "@/lib/engine";
 import { copyText } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import {
+  requirementStatusTone,
+  statusToneClass,
+} from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function BriefStage() {
@@ -142,7 +146,14 @@ export function BriefStage() {
           <div key={section.id} className="space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">{section.heading}</h3>
-              <span className="text-[11px] uppercase tracking-[0.12em] text-muted">
+              <span
+                className={cn(
+                  statusToneClass(
+                    requirementStatusTone(section.status),
+                  ),
+                  "text-[11px] uppercase tracking-[0.12em]",
+                )}
+              >
                 {section.status === "confirmed" ? "Confirmed" : "To be confirmed"}
               </span>
             </div>
@@ -179,15 +190,24 @@ export function BriefStage() {
                   <span
                     className={cn(
                       "mt-0.5 size-3.5 shrink-0 border border-ink",
-                      done || item.status === "confirmed"
+                      done
                         ? "bg-ink"
-                        : "bg-transparent",
+                        : item.status === "confirmed"
+                          ? "border-confirmed bg-confirmed"
+                          : "bg-transparent",
                     )}
                     aria-hidden
                   />
                   <span>
                     {item.label}
-                    <span className="ml-2 text-xs text-muted">
+                    <span
+                      className={cn(
+                        statusToneClass(
+                          requirementStatusTone(item.status),
+                        ),
+                        "ml-2 text-xs",
+                      )}
+                    >
                       {item.status === "confirmed"
                         ? "Confirmed"
                         : "To be confirmed"}
@@ -217,7 +237,16 @@ export function BriefStage() {
             <li key={c.id} className="border-b border-line py-2 text-sm last:border-0">
               <p className="font-medium">{c.title}</p>
               <p className="text-muted">{c.description}</p>
-              <p className="mt-1 text-[11px] uppercase tracking-[0.12em] text-muted">
+              <p
+                className={cn(
+                  statusToneClass(
+                    requirementStatusTone(
+                      c.status === "rejected" ? "conflicted" : c.status,
+                    ),
+                  ),
+                  "mt-1 text-[11px] uppercase tracking-[0.12em]",
+                )}
+              >
                 {c.status}
               </p>
               {c.status === "proposed" && (
@@ -338,7 +367,11 @@ export function BriefStage() {
             </button>
           ))}
         </div>
-        {exportError && <p className="text-sm text-ink">{exportError}</p>}
+        {exportError && (
+          <p className={cn(statusToneClass("conflict"), "text-sm")}>
+            {exportError}
+          </p>
+        )}
       </section>
     </div>
   );

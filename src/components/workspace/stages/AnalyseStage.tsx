@@ -8,6 +8,10 @@ import {
 } from "@/lib/engine";
 import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
 import { cn } from "@/lib/utils";
+import {
+  requirementStatusTone,
+  statusToneClass,
+} from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function AnalyseStage() {
@@ -136,7 +140,7 @@ export function AnalyseStage() {
                   <span>Provider {result.meta.provider_id}</span>
                 )}
               {invented > 0 && (
-                <span className="text-ink">
+                <span className={statusToneClass("conflict")}>
                   Invention audit: {invented} invented line
                   {invented === 1 ? "" : "s"}
                 </span>
@@ -166,7 +170,10 @@ export function AnalyseStage() {
                   <button
                     type="button"
                     onClick={() => navigateStage("resolve")}
-                    className="flex min-h-11 w-full cursor-pointer items-start gap-2 border border-ink bg-paper p-3 text-left text-sm transition hover:bg-ink hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    className={cn(
+                      "flex min-h-11 w-full cursor-pointer items-start gap-2 border border-danger bg-paper p-3 text-left text-sm transition hover:bg-danger hover:text-paper focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger",
+                      statusToneClass("conflict"),
+                    )}
                   >
                     <WarningCircle size={18} className="mt-0.5 shrink-0" />
                     <span>
@@ -218,7 +225,16 @@ export function AnalyseStage() {
                   )}
                 >
                   <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                    <StatusBadge status={r.status} />
+                    <StatusBadge
+                      status={r.status}
+                      className={cn(
+                        statusToneClass(requirementStatusTone(r.status)),
+                        r.status === "confirmed" &&
+                          "border-confirmed bg-transparent",
+                        r.status === "excluded" &&
+                          "border-danger bg-transparent",
+                      )}
+                    />
                     <span className="text-[11px] uppercase tracking-[0.12em] text-muted">
                       {r.category}
                     </span>
@@ -262,6 +278,15 @@ export function AnalyseStage() {
                                 ? "unclear"
                                 : "missing"
                         }
+                        className={cn(
+                          statusToneClass(
+                            requirementStatusTone(g.coverage),
+                          ),
+                          g.coverage === "confirmed" &&
+                            "border-confirmed bg-transparent",
+                          g.coverage === "excluded" &&
+                            "border-danger bg-transparent",
+                        )}
                       />
                     </div>
                     <p className="text-xs text-muted">{g.note}</p>

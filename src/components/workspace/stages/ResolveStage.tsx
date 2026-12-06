@@ -13,6 +13,11 @@ import {
 } from "@/core/dependencies/graph";
 import { optimizeClarifications } from "@/core/clarification/optimize";
 import { copyText } from "@/lib/clipboard";
+import { cn } from "@/lib/utils";
+import {
+  requirementStatusTone,
+  statusToneClass,
+} from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function ResolveStage() {
@@ -142,7 +147,12 @@ export function ResolveStage() {
             </span>
           </div>
           {graphView.cycles.length > 0 && (
-            <p className="border-b border-line px-4 py-2 text-xs text-ink">
+            <p
+              className={cn(
+                "border-b border-danger px-4 py-2 text-xs",
+                statusToneClass("conflict"),
+              )}
+            >
               Cycle detected — order is best-effort for looped nodes.
             </p>
           )}
@@ -170,11 +180,18 @@ export function ResolveStage() {
                           {node.kind}
                         </span>
                         <span
-                          className={
-                            resolved
-                              ? "font-mono text-[10px] uppercase tracking-[0.14em] text-muted"
-                              : "font-mono text-[10px] uppercase tracking-[0.14em] text-ink"
-                          }
+                          className={cn(
+                            "font-mono text-[10px] uppercase tracking-[0.14em]",
+                            statusToneClass(
+                              requirementStatusTone(
+                                resolved
+                                  ? "confirmed"
+                                  : node.status === "blocked"
+                                    ? "conflicted"
+                                    : node.status,
+                              ),
+                            ),
+                          )}
                         >
                           {resolved ? "done" : node.status}
                         </span>
@@ -197,7 +214,18 @@ export function ResolveStage() {
           {result.conflicts.map((c) => (
             <div key={c.id} className="border border-line bg-surface p-4">
               <p className="text-sm font-medium">{c.explanation}</p>
-              <p className="mt-1 text-xs text-muted">
+              <p
+                className={cn(
+                  "mt-1 text-xs",
+                  statusToneClass(
+                    requirementStatusTone(
+                      c.chosen_side_index != null
+                        ? "confirmed"
+                        : "conflicted",
+                    ),
+                  ),
+                )}
+              >
                 Category {c.category}
                 {c.chosen_side_index != null
                   ? ` · chosen side ${c.chosen_side_index} (${c.resolution})`
