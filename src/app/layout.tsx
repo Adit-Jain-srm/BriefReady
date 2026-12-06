@@ -4,17 +4,17 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
 import "./globals.css";
 
 const newsreader = Newsreader({
-  variable: "--font-display",
+  variable: "--font-newsreader",
   subsets: ["latin"],
 });
 
 const ibmPlexSans = IBM_Plex_Sans({
-  variable: "--font-sans",
+  variable: "--font-ibm-sans",
   subsets: ["latin"],
 });
 
 const ibmPlexMono = IBM_Plex_Mono({
-  variable: "--font-mono",
+  variable: "--font-ibm-mono",
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
 });

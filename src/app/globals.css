@@ -39,9 +39,9 @@
   --color-brand: var(--brand);
   --color-confirmed: var(--confirmed);
   --color-danger: var(--danger);
-  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, monospace;
-  --font-display: var(--font-display), ui-serif, Georgia, serif;
+  --font-sans: var(--font-ibm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-mono), ui-monospace, monospace;
+  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -53,11 +53,11 @@
 body {
   background: var(--paper);
   color: var(--ink);
-  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-ibm-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 .font-display {
-  font-family: var(--font-display), ui-serif, Georgia, serif;
+  font-family: var(--font-newsreader), ui-serif, Georgia, serif;
 }
 
 ::selection {
