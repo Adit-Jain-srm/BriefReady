@@ -1,5 +1,12 @@
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 
 export default function AppPage() {
-  return <WorkspaceShell />;
+  return (
+    <div
+      data-theme="workspace"
+      className="flex min-h-full flex-1 flex-col bg-paper text-ink"
+    >
+      <WorkspaceShell />
+    </div>
+  );
 }
