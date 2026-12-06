@@ -22,8 +22,15 @@ describe("workspace stage catalog", () => {
     expect(WORKSPACE_STAGES[1]!.label).toBe("Resolve");
     expect(WORKSPACE_STAGES[2]!.label).toBe("Brief");
     expect(WORKSPACE_STAGES[3]!.label).toBe("Protect");
-    expect(WORKSPACE_STAGES[3]!.blurb.toLowerCase()).toMatch(
-      /sign|snapshot|scope/,
-    );
+    expect(WORKSPACE_STAGES.map((s) => s.num)).toEqual([
+      "01",
+      "02",
+      "03",
+      "04",
+    ]);
+    expect(WORKSPACE_STAGES[0]!.blurb).toBe("Extract and verify");
+    expect(WORKSPACE_STAGES[1]!.blurb).toBe("Ask and confirm");
+    expect(WORKSPACE_STAGES[2]!.blurb).toBe("Plan and deliver");
+    expect(WORKSPACE_STAGES[3]!.blurb).toMatch(/sign|snapshot|scope/i);
   });
 });

@@ -1,15 +1,15 @@
 import type { WorkspaceStage } from "@/lib/storage";
 
 export type StageMeta = {
-  id: WorkspaceStage;
-  num: string;
-  label: string;
-  blurb: string;
-  summary: string;
+  readonly id: WorkspaceStage;
+  readonly num: string;
+  readonly label: string;
+  readonly blurb: string;
+  readonly summary: string;
 };
 
 /** Canonical UI order — Analyse → Resolve → Brief → Protect */
-export const WORKSPACE_STAGES: readonly StageMeta[] = [
+export const WORKSPACE_STAGES = [
   {
     id: "analyse",
     num: "01",
@@ -42,7 +42,7 @@ export const WORKSPACE_STAGES: readonly StageMeta[] = [
     summary:
       "Create a signed scope snapshot, compare future requests against the agreed baseline and identify scope changes and their impact.",
   },
-] as const;
+] as const satisfies readonly StageMeta[];
 
 export function workspaceStageOrder(): WorkspaceStage[] {
   return WORKSPACE_STAGES.map((s) => s.id);
