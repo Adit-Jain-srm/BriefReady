@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useMemo } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Trash } from "@phosphor-icons/react";
+import { SfxMuteToggle } from "@/components/SfxMuteToggle";
 import type { WorkspaceStage } from "@/lib/storage";
 import { EvidencePane } from "./EvidencePane";
 import { StageRail } from "./StageRail";
@@ -69,14 +70,17 @@ function WorkspaceInner() {
               From vague requests to verified expectations
             </h1>
           </div>
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 py-2 text-sm text-muted transition hover:border-ink hover:text-ink active:scale-[0.98]"
-          >
-            <Trash size={16} />
-            Clear
-          </button>
+          <div className="flex items-center gap-2">
+            <SfxMuteToggle />
+            <button
+              type="button"
+              onClick={clearAll}
+              className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 py-2 text-sm text-muted transition hover:border-ink hover:text-ink active:scale-[0.98]"
+            >
+              <Trash size={16} />
+              Clear
+            </button>
+          </div>
         </div>
       </header>
 

@@ -25,6 +25,7 @@ import {
   type WorkspaceStage,
   workspaceStageSchema,
 } from "@/lib/storage";
+import { sfxConflict } from "@/lib/sfx";
 
 export type ProtectCompareState = {
   report: DriftReport;
@@ -376,6 +377,9 @@ export function WorkspaceProvider({
           impact: data.impact ?? null,
         },
       });
+      if (data.report.summary.conflicted > 0) {
+        sfxConflict();
+      }
     } catch (err) {
       dispatch({
         type: "SET_ERROR",

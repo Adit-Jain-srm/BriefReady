@@ -7,6 +7,7 @@ import {
   MIN_REQUEST_CHARS,
 } from "@/lib/engine";
 import { hashConfirmedScope } from "@/lib/snapshot-hash";
+import { sfxConfirm } from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import {
   requirementStatusTone,
@@ -54,6 +55,7 @@ export function ProtectStage() {
           claimKeys,
         },
       });
+      sfxConfirm();
       setVerifyMsg("Scope signed from Confirmed ledger.");
     } catch (err) {
       setVerifyMsg(err instanceof Error ? err.message : "Sign failed");
