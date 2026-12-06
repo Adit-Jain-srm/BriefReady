@@ -25,7 +25,11 @@ import {
   type WorkspaceStage,
   workspaceStageSchema,
 } from "@/lib/storage";
-import { sfxConflict } from "@/lib/sfx";
+import {
+  sfxAnalyseError,
+  sfxConfirm,
+  sfxConflict,
+} from "@/lib/sfx";
 
 export type ProtectCompareState = {
   report: DriftReport;
@@ -340,15 +344,20 @@ export function WorkspaceProvider({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Analysis failed");
-      dispatch({ type: "SET_RESULT", result: data as AnalysisResult });
+      const analysis = data as AnalysisResult;
+      dispatch({ type: "SET_RESULT", result: analysis });
       if (!state.protectBaseline.trim()) {
         dispatch({ type: "SET_PROTECT_BASELINE", value: state.request });
+      }
+      if (analysis.conflicts.some((conflict) => conflict.resolution === "open")) {
+        sfxConflict();
       }
     } catch (err) {
       dispatch({
         type: "SET_ERROR",
         error: err instanceof Error ? err.message : "Analysis failed",
       });
+      sfxAnalyseError();
     } finally {
       dispatch({ type: "SET_LOADING", loading: false });
     }
@@ -409,6 +418,7 @@ export function WorkspaceProvider({
       if (!next) throw new Error("Reply returned no analysis");
       dispatch({ type: "SET_RESULT", result: next as AnalysisResult });
       dispatch({ type: "SET_TOAST", toast: "Replies applied where verifiable." });
+      sfxConfirm();
     } catch (err) {
       dispatch({
         type: "SET_ERROR",

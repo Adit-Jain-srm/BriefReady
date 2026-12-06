@@ -6,6 +6,7 @@ import { buildAcceptanceCriteria } from "@/core/acceptance/build";
 import { buildWorkPack } from "@/core/work-pack/build";
 import { briefToPlainText } from "@/lib/engine";
 import { copyText } from "@/lib/clipboard";
+import { sfxConfirm } from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import {
   requirementStatusTone,
@@ -59,6 +60,9 @@ export function BriefStage() {
           : c,
       ),
     });
+    if (action === "confirm") {
+      sfxConfirm();
+    }
   };
 
   const loadWorkPack = async () => {
