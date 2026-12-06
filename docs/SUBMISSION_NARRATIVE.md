@@ -4,7 +4,7 @@ Use this text when updating the Round 2 PDF/DOCX package.
 
 ## Product
 
-BriefReady clarifies vague client requests into an evidence-backed ledger. The hybrid design is intentional: an LLM (Azure OpenAI by default, OpenAI-compatible switch available) **proposes** candidates; a pure TypeScript verification engine **decides** status; the user keeps final control in Analyse → Protect → Resolve → Brief.
+BriefReady clarifies vague client requests into an evidence-backed ledger. The hybrid design is intentional: an LLM (Azure OpenAI by default, OpenAI-compatible switch available) **proposes** candidates; a pure TypeScript verification engine **decides** status; the user keeps final control in Analyse → Resolve → Brief → Protect.
 
 ## Azure deviation (why not “chatbot wrapping”)
 

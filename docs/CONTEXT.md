@@ -32,7 +32,7 @@
 
 ## Stage rail
 
-Analyse → Protect → Resolve → Brief (`/app?stage=`)
+Analyse → Resolve → Brief → Protect (`/app?stage=`)
 
 ## Firewall
 

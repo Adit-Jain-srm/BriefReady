@@ -72,7 +72,7 @@ If Azure is missing, times out, or fails: **rules-only** path still returns a fu
 | Route | Role |
 |---|---|
 | `/` | Brand landing film → Analyse ceremony |
-| `/app?stage=` | Product workspace: Analyse → Protect → Resolve → Brief |
+| `/app?stage=` | Product workspace: Analyse → Resolve → Brief → Protect |
 
 See `PRODUCT.md`, `DESIGN.md`, and `docs/JUDGE_WALKTHROUGH.md`.
 

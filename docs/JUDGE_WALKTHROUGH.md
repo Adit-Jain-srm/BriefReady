@@ -4,9 +4,9 @@ Public product: [https://briefready-tan.vercel.app](https://briefready-tan.verce
 
 1. **Landing ceremony** — Open `/`. Scroll the film (or use the reduced-motion poster). Use **Sample** / **Detailed**, or paste your own request → **Analyse request** → lands on `/app?stage=analyse` with that request (prior draft ledger cleared).
 2. **Analyse** — Click **Analyse request**. Inspect ledger, readiness, gap radar, unused clauses. Optional: **Recover unused clauses** when an LLM provider is configured and hybrid mode is active.
-3. **Protect** — Open stage 02. Seed baseline from the analysed request, paste a revised scope (e.g. add “admin dashboard”), **Compare scope**, read **Impact severity**, optionally **Adopt revised analysis as current scope**, then **Sign Confirmed scope** and **Verify**.
-4. **Resolve** — Open stage 03. Follow **Ask these N first** and **Ask / resolve in this order**, choose conflict sides if any, answer questions → **Apply answers**, **Compose client message** (copy or download).
-5. **Brief** — Open stage 04. Edit brief sections, **Build proposed criteria** / confirm / reject, refresh work pack (JSON/Markdown download), **Export** TXT / DOCX / PDF (fingerprint only when signed).
+3. **Resolve** — Open stage 02. Follow **Ask these N first** and **Ask / resolve in this order**, choose conflict sides if any, answer questions → **Apply answers**, **Compose client message** (copy or download).
+4. **Brief** — Open stage 03. Edit brief sections, **Build proposed criteria** / confirm / reject, refresh work pack (JSON/Markdown download), **Export** TXT / DOCX / PDF.
+5. **Protect** — Open stage 04 after preparing the brief. **Sign Confirmed scope** and **Verify**, then compare later requests against that signed baseline: paste a revised scope (e.g. add “admin dashboard”), **Compare scope**, read **Impact severity**, and optionally **Adopt revised analysis as current scope**.
 
 ## Principle reminder
 

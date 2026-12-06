@@ -9,7 +9,7 @@ BriefReady turns vague client requests into an evidence-backed requirements ledg
 | Surface | Register | Job |
 |---|---|---|
 | `/` | **Brand** | Award-page film: fog → verified cells; Analyse ceremony into the product |
-| `/app` | **Product** | Navigable tool: Analyse → Protect → Resolve → Brief |
+| `/app` | **Product** | Navigable tool: Analyse → Resolve → Brief → Protect |
 
 ## Users
 
@@ -23,9 +23,9 @@ Precise · Skeptical · Calm
 ## Stage rail
 
 1. **Analyse** — Extract and verify (ledger, gaps, conflicts banner, recovery)
-2. **Protect** — Compare and preserve scope (drift, impact, signed snapshots)
-3. **Resolve** — Ask and resolve (clarifications, composer, dependency order)
-4. **Brief** — Plan and deliver (editable brief, acceptance, work pack, export)
+2. **Resolve** — Ask and resolve (clarifications, composer, dependency order)
+3. **Brief** — Plan and deliver (editable brief, acceptance, work pack, export)
+4. **Protect** — Sign and compare scope (signed snapshots, drift, impact)
 
 ## Anti-references
 

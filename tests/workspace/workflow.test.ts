@@ -3,8 +3,18 @@ import { analyzeRequest } from "@/core";
 import { runCompare } from "@/server/usecases/compare";
 import { runReply } from "@/server/usecases/reply";
 import { parseStageParam } from "@/components/workspace/WorkspaceStore";
+import { workspaceStageOrder } from "@/lib/stages";
 
 describe("F1 workflow contracts", () => {
+  it("canonical stage order is Analyse → Resolve → Brief → Protect", () => {
+    expect(workspaceStageOrder()).toEqual([
+      "analyse",
+      "resolve",
+      "brief",
+      "protect",
+    ]);
+  });
+
   it("parses stage query params with analyse default", () => {
     expect(parseStageParam("protect")).toBe("protect");
     expect(parseStageParam("nope")).toBe("analyse");
