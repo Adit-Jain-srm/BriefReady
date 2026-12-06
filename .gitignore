@@ -27,6 +27,8 @@
 *.pem
 Thumbs.db
 .idea/
+.superpowers/
+.worktrees/
 
 # debug
 npm-debug.log*
