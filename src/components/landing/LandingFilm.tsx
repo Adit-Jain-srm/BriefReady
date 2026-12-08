@@ -1,12 +1,47 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useRouter } from "next/navigation";
+import { SfxMuteToggle } from "@/components/SfxMuteToggle";
 import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
+import { WORKSPACE_STAGES } from "@/lib/stages";
+import {
+  isSfxEnabled,
+  startLandingAmbient,
+  subscribeSfxEnabled,
+} from "@/lib/sfx";
 import { setCeremonyRequest } from "@/lib/storage";
 
 const MIN_REQUEST_LENGTH = 12;
 const MAX_REQUEST_LENGTH = 20_000;
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
+
+const CHAPTER_SEALS = {
+  analyse: "TRACE VERIFIED",
+  resolve: "REPLY FILED",
+  brief: "BRIEF ISSUED",
+  protect: "SCOPE SEALED",
+} as const;
+
+function subscribeReducedMotion(listener: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+
+  const media = window.matchMedia(REDUCED_MOTION_QUERY);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+
+function getReducedMotion(): boolean {
+  return (
+    typeof window === "undefined" ||
+    window.matchMedia(REDUCED_MOTION_QUERY).matches
+  );
+}
 
 const LEDGER_ROWS = [
   {
@@ -38,7 +73,11 @@ function LedgerPoster() {
           key={row.label}
           className="grid gap-2 border-b border-line p-4 last:border-b-0 sm:grid-cols-[6rem_1fr_auto] sm:items-center"
         >
-          <span className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
+          <span
+            className={`font-mono text-[10px] uppercase tracking-[0.16em] ${
+              row.label === "Confirmed" ? "text-confirmed" : "text-muted"
+            }`}
+          >
             {row.label}
           </span>
           <span className="text-sm font-medium">{row.detail}</span>
@@ -60,11 +99,19 @@ export function LandingFilm() {
   const [request, setRequest] = useState("");
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    getReducedMotion,
+    () => true,
+  );
+  const soundEnabled = useSyncExternalStore(
+    subscribeSfxEnabled,
+    isSfxEnabled,
+    () => false,
+  );
 
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
+    if (reducedMotion) return;
 
     let cancelled = false;
     let cleanup = () => undefined;
@@ -83,125 +130,56 @@ export function LandingFilm() {
             stage.style.visibility = progress >= 0.999 ? "hidden" : "visible";
           };
 
-          media.add("(min-width: 768px)", () => {
-            gsap.set(stage, { position: "fixed" });
+          const buildTimeline = (scrub: number) => {
+            const chapters = gsap.utils.toArray<HTMLElement>(
+              "[data-chapter]",
+              stage,
+            );
+            if (chapters.length === 0) return;
+
+            gsap.set(chapters, { autoAlpha: 0, y: 22 });
+            gsap.set(chapters[0], { autoAlpha: 1, y: 0 });
+
             const timeline = gsap.timeline({
               defaults: { ease: "none" },
               scrollTrigger: {
                 trigger: spacer,
                 start: "top top",
                 end: "bottom bottom",
-                scrub: 0.7,
+                scrub,
+                pin: stage,
+                pinSpacing: false,
                 invalidateOnRefresh: true,
                 onUpdate: (self) => keepStageInSync(self.progress),
               },
             });
 
-            timeline
-              .fromTo(
-                "[data-fog]",
-                { opacity: 0.86, scale: 1.08, xPercent: -2 },
-                { opacity: 0.05, scale: 1, xPercent: 2, duration: 1.25 },
-              )
-              .fromTo(
-                "[data-request]",
-                { y: 28, opacity: 0.38 },
-                { y: 0, opacity: 1, duration: 0.9 },
-                "<",
-              )
-              .fromTo(
-                "[data-source-rule]",
-                { scaleX: 0.08, opacity: 0.35 },
-                { scaleX: 1, opacity: 1, duration: 0.9 },
-                "<",
-              )
-              .fromTo(
-                "[data-ledger]",
-                { y: 64, opacity: 0 },
-                { y: 0, opacity: 1, duration: 0.8 },
-                ">-0.1",
-              )
-              .fromTo(
-                "[data-cell]",
-                { y: 18, opacity: 0 },
-                { y: 0, opacity: 1, stagger: 0.18, duration: 0.56 },
-                "<0.12",
-              )
-              .to("[data-playhead]", { scaleX: 1, duration: 2.8 }, 0)
-              .to(
-                "[data-film-copy]",
-                { y: -18, opacity: 0, duration: 0.45 },
-                ">0.35",
-              )
-              .to(
-                "[data-film-ledger]",
-                { y: -12, opacity: 0, duration: 0.45 },
-                "<",
-              )
-              .to(stage, { opacity: 0, duration: 0.45 }, "<");
-          });
-
-          media.add("(max-width: 767px)", () => {
-            gsap.set(stage, { position: "fixed" });
-            const timeline = gsap.timeline({
-              defaults: { ease: "none" },
-              scrollTrigger: {
-                trigger: spacer,
-                start: "top top",
-                end: "bottom bottom",
-                scrub: 0.55,
-                invalidateOnRefresh: true,
-                onUpdate: (self) => keepStageInSync(self.progress),
-              },
+            timeline.to({}, { duration: 0.56 });
+            chapters.slice(1).forEach((chapter, index) => {
+              timeline
+                .to(chapters[index], {
+                  autoAlpha: 0,
+                  y: -12,
+                  duration: 0.2,
+                })
+                .fromTo(
+                  chapter,
+                  { autoAlpha: 0, y: 22 },
+                  { autoAlpha: 1, y: 0, duration: 0.28 },
+                  "<0.08",
+                )
+                .to({}, { duration: 0.56 });
             });
 
-            timeline
-              .fromTo(
-                "[data-fog]",
-                { opacity: 0.68, scale: 1.06 },
-                { opacity: 0.03, scale: 1, duration: 0.9 },
-              )
-              .fromTo(
-                "[data-request]",
-                { y: 18, opacity: 0.46 },
-                { y: 0, opacity: 1, duration: 0.7 },
-                "<",
-              )
-              .fromTo(
-                "[data-source-rule]",
-                { scaleX: 0.1, opacity: 0.3 },
-                { scaleX: 1, opacity: 1, duration: 0.7 },
-                "<",
-              )
-              .to(
-                "[data-film-copy]",
-                { y: -24, opacity: 0, duration: 0.38 },
-                ">0.12",
-              )
-              .fromTo(
-                "[data-film-ledger]",
-                { y: 48, opacity: 0 },
-                {
-                  y: () => -Math.min(260, window.innerHeight * 0.32),
-                  opacity: 1,
-                  duration: 0.58,
-                },
-                "<0.06",
-              )
-              .fromTo(
-                "[data-cell='essential']",
-                { y: 12, opacity: 0 },
-                { y: 0, opacity: 1, stagger: 0.16, duration: 0.48 },
-                "<0.1",
-              )
-              .to("[data-playhead]", { scaleX: 1, duration: 2.2 }, 0)
-              .to(
-                "[data-film-ledger]",
-                { y: "-=10", opacity: 0, duration: 0.35 },
-                ">0.25",
-              )
-              .to(stage, { opacity: 0, duration: 0.35 }, "<");
-          });
+            timeline.to(
+              "[data-playhead]",
+              { scaleX: 1, duration: timeline.duration() },
+              0,
+            );
+          };
+
+          media.add("(min-width: 768px)", () => buildTimeline(0.7));
+          media.add("(max-width: 767px)", () => buildTimeline(0.55));
         }, spacer);
 
         cleanup = () => {
@@ -218,7 +196,12 @@ export function LandingFilm() {
       cancelled = true;
       cleanup();
     };
-  }, []);
+  }, [reducedMotion]);
+
+  useEffect(() => {
+    if (reducedMotion || !soundEnabled) return;
+    return startLandingAmbient();
+  }, [reducedMotion, soundEnabled]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -278,11 +261,7 @@ export function LandingFilm() {
         router.push("/app?stage=analyse");
       }
     };
-    if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      !ceremonyRef.current ||
-      !leaveOverlayRef.current
-    ) {
+    if (reducedMotion || !ceremonyRef.current || !leaveOverlayRef.current) {
       navigateAfterPaint();
       return;
     }
@@ -332,159 +311,128 @@ export function LandingFilm() {
   };
 
   return (
-    <main className="bg-paper text-ink">
-      <h1 className="sr-only">
-        BriefReady — make vague client work accountable
-      </h1>
+    <main className="relative isolate overflow-clip bg-background text-ink">
+      <div className="landing-grain pointer-events-none fixed inset-0 z-40" aria-hidden />
 
-      <header className="fixed inset-x-0 top-0 z-30 border-b border-line bg-paper/95 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1600px] items-center justify-between px-4 sm:px-8 lg:px-14">
-          <span className="text-sm font-semibold tracking-tight">
-            BriefReady
-          </span>
-          <a
-            href="#analyse"
-            className="inline-flex min-h-11 cursor-pointer items-center font-mono text-[10px] uppercase tracking-[0.16em] text-muted transition-colors hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            Analyse a request
-          </a>
-        </div>
-      </header>
-
-      <section
-        ref={filmSpacerRef}
-        className="relative hidden h-[230svh] motion-safe:block md:h-[340svh]"
-        aria-label="How BriefReady resolves a request"
-      >
+      <section className="relative flex min-h-[100dvh] items-center px-4 pb-10 pt-16 sm:px-8 lg:px-14">
         <div
-          ref={filmStageRef}
-          className="pointer-events-none sticky inset-0 z-10 h-svh overflow-hidden bg-paper px-4 pb-8 pt-20 will-change-[transform,opacity] sm:px-8 lg:px-14"
+          className="pointer-events-none absolute -right-52 top-[14%] hidden aspect-square w-[42rem] rounded-full border border-line/50 lg:block"
+          aria-hidden
         >
-          <div
-            data-fog
-            className="absolute inset-0 will-change-[transform,opacity]"
-            aria-hidden
-          >
-            <div className="absolute inset-0 bg-[radial-gradient(circle_at_16%_38%,color-mix(in_srgb,var(--ink)_18%,transparent),transparent_35%),radial-gradient(circle_at_78%_58%,color-mix(in_srgb,var(--ink)_12%,transparent),transparent_32%)]" />
-            <div className="absolute inset-x-0 top-[22%] h-px bg-ink/15" />
-            <div className="absolute inset-x-0 top-[68%] h-px bg-ink/10" />
-          </div>
-
-          <div
-            className="absolute inset-0 bg-[linear-gradient(to_right,color-mix(in_srgb,var(--line)_38%,transparent)_1px,transparent_1px),linear-gradient(to_bottom,color-mix(in_srgb,var(--line)_38%,transparent)_1px,transparent_1px)] bg-[size:clamp(3rem,7vw,7rem)_clamp(3rem,7vw,7rem)] opacity-35"
-            aria-hidden
-          />
-
-          <div className="relative mx-auto grid min-h-[calc(100svh-7rem)] max-w-7xl items-center gap-6 md:grid-cols-[minmax(0,1.08fr)_minmax(22rem,0.92fr)] md:gap-10">
-            <div data-film-copy className="relative z-10">
-              <div className="mb-4 flex items-center gap-3 font-mono text-[10px] uppercase tracking-[0.22em] text-muted md:mb-5">
-                <span>Source</span>
-                <span className="h-px w-8 bg-line" aria-hidden />
-                <span>Evidence</span>
-              </div>
-              <h2 className="max-w-4xl text-[clamp(3.1rem,5vw,6.5rem)] font-semibold leading-[0.84] tracking-[-0.075em]">
-                Make vague work
-                <br />
-                <span className="text-muted">accountable.</span>
-              </h2>
-              <p className="mt-5 max-w-xl text-sm leading-relaxed text-muted sm:text-base md:mt-7 md:text-lg">
-                Client language stays intact. What is confirmed, unclear, or
-                missing becomes visible before it becomes scope.
-              </p>
-
-              <div
-                data-request
-                className="mt-6 max-w-xl border-l-2 border-ink bg-surface/90 p-3 font-mono text-xs leading-6 shadow-[0_1px_0_var(--line)] will-change-[transform,opacity] sm:p-4 sm:text-sm sm:leading-7 md:mt-9"
-              >
-                <p>
-                  “We need a clean website with a contact form. Ideally soon.
-                  We will send the content later.”
-                </p>
-                <div className="mt-3 flex items-center justify-between gap-4 border-t border-line pt-2 text-[9px] uppercase tracking-[0.16em] text-muted">
-                  <span>Original request · unchanged</span>
-                  <span>43 words</span>
-                </div>
-              </div>
-            </div>
-
-            <div
-              data-film-ledger
-              className="relative z-10 self-end pb-3 md:self-center md:pb-0"
+          <div className="absolute inset-8 rounded-full border border-line/35" />
+          <div className="absolute inset-16 rounded-full border border-line/25" />
+        </div>
+        <div className="relative z-10 mx-auto w-full max-w-7xl">
+          <h1 className="font-display text-6xl font-medium leading-[0.9] sm:text-8xl lg:text-9xl">
+            BriefReady
+          </h1>
+          <p className="mt-8 font-display text-4xl leading-none sm:mt-10 sm:text-6xl">
+            Vague <span className="text-confirmed">→</span> verified.
+          </p>
+          <p className="mt-5 max-w-lg text-base leading-relaxed text-muted sm:text-lg">
+            Keep client language intact. Turn evidence into scope before delivery.
+          </p>
+          <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <a
+              href="#ceremony"
+              className="inline-flex min-h-12 cursor-pointer items-center bg-brand px-5 text-sm font-medium text-paper transition-colors hover:bg-brand-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
             >
-              <div data-ledger className="will-change-[transform,opacity]">
-                <div className="mb-3 flex items-center justify-between font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
-                  <span>Resolution playhead</span>
-                  <span>03 evidence cells</span>
-                </div>
-                <div className="mb-4 h-px bg-line md:mb-7">
-                  <div
-                    data-playhead
-                    className="h-px origin-left scale-x-0 bg-ink will-change-transform"
-                  />
-                </div>
-                <div
-                  data-source-rule
-                  className="mb-2 h-0.5 origin-left bg-ink"
-                />
-                <div className="border-y border-line bg-surface/95">
-                  {LEDGER_ROWS.map((row, index) => (
-                    <div
-                      key={row.label}
-                      data-cell={index === 1 ? "optional" : "essential"}
-                      className={`grid gap-1 border-b border-line p-3 last:border-b-0 sm:p-4 md:grid-cols-[5.5rem_1fr] md:gap-x-4 ${
-                        index === 1 ? "hidden md:grid" : ""
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-4 md:block">
-                        <span className="font-mono text-[10px] uppercase tracking-[0.18em]">
-                          {row.label}
-                        </span>
-                        <span className="font-mono text-[10px] text-muted md:mt-2 md:block">
-                          0{index + 1}
-                        </span>
-                      </div>
-                      <div>
-                        <p className="text-sm font-medium">{row.detail}</p>
-                        <p className="mt-1 text-xs text-muted">{row.marker}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-3 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
-                  Scroll to resolve · reverse to inspect
-                </p>
-              </div>
-            </div>
+              Enter the archive
+            </a>
+            <SfxMuteToggle />
           </div>
         </div>
       </section>
 
-      <section className="hidden min-h-screen px-4 pb-16 pt-28 motion-reduce:block sm:px-8">
+      <section
+        ref={filmSpacerRef}
+        className="relative hidden h-[420svh] motion-safe:block"
+        aria-label="BriefReady stage archive"
+      >
+        <div
+          ref={filmStageRef}
+          className="relative z-10 h-[100dvh] overflow-hidden bg-background px-4 sm:px-8 lg:px-14"
+        >
+          <div
+            className="pointer-events-none absolute inset-x-4 top-[18%] h-px bg-line/70 sm:inset-x-8 lg:inset-x-14"
+            aria-hidden
+          />
+          <div
+            className="pointer-events-none absolute inset-x-4 top-[82%] h-px bg-line/45 sm:inset-x-8 lg:inset-x-14"
+            aria-hidden
+          />
+          <div className="pointer-events-none absolute inset-y-0 left-[14%] hidden w-px bg-line/30 lg:block" aria-hidden />
+          <div className="relative mx-auto h-full max-w-7xl">
+            <div className="absolute inset-x-0 top-[18%] h-px bg-line">
+              <div
+                data-playhead
+                className="h-px origin-left scale-x-0 bg-confirmed will-change-transform"
+              />
+            </div>
+            {WORKSPACE_STAGES.map((stage, index) => (
+              <article
+                key={stage.id}
+                data-chapter={stage.id}
+                className={`absolute inset-0 grid grid-cols-1 items-center gap-3 py-16 md:grid-cols-[minmax(0,1.05fr)_minmax(16rem,0.95fr)] md:gap-12 md:py-20 ${
+                  index === 0 ? "visible" : "invisible"
+                }`}
+              >
+                <div className="max-w-2xl">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
+                    Evidence in sequence
+                  </p>
+                  <h2 className="mt-5 text-5xl font-medium leading-[0.94] sm:text-7xl">
+                    {stage.label}
+                  </h2>
+                  <p className="mt-4 font-mono text-xs uppercase tracking-[0.14em] text-confirmed">
+                    {stage.blurb}
+                  </p>
+                  <p className="mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+                    {stage.summary}
+                  </p>
+                </div>
+
+                <div className="relative flex items-center justify-center md:justify-end">
+                  <div
+                    data-stage-seal
+                    className="relative flex aspect-square w-44 rotate-[-8deg] flex-col items-center justify-center border border-line text-center text-muted sm:w-56 md:w-64"
+                    aria-hidden
+                  >
+                    <span className="absolute inset-2 border border-line/70" />
+                    <span className="font-mono text-5xl leading-none sm:text-6xl">
+                      {stage.num}
+                    </span>
+                    <span className="mt-4 max-w-[9rem] font-mono text-[9px] uppercase tracking-[0.16em] sm:text-[10px]">
+                      {CHAPTER_SEALS[stage.id]}
+                    </span>
+                  </div>
+                  <span className="absolute bottom-[-1.5rem] right-0 font-mono text-[9px] uppercase tracking-[0.16em] text-muted">
+                    BriefReady / {stage.label}
+                  </span>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="hidden px-4 py-16 motion-reduce:block sm:px-8 sm:py-24">
         <div className="mx-auto max-w-5xl">
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-muted">
-            Resolved evidence ledger
-          </p>
-          <h2 className="mt-5 max-w-4xl text-5xl font-semibold leading-[0.9] tracking-[-0.055em] sm:text-7xl">
-            Make vague work accountable.
-          </h2>
-          <p className="mb-10 mt-6 max-w-2xl text-lg leading-relaxed text-muted">
-            Trace every decision to the client’s words, expose missing details,
-            and protect delivery from accidental assumptions.
+          <h2 className="text-3xl font-semibold">Evidence ledger</h2>
+          <p className="mb-8 mt-4 max-w-2xl text-base leading-relaxed text-muted">
+            Confirm what the source says, name what remains open, and keep assumptions out of scope.
           </p>
           <LedgerPoster />
         </div>
       </section>
 
       <section
-        id="analyse"
-        className="relative z-20 border-t border-line bg-paper px-4 py-20 sm:px-8 sm:py-28"
+        id="ceremony"
+        className="relative z-20 border-t border-line bg-background px-4 py-20 sm:px-8 sm:py-28"
       >
         <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-              The analyse ceremony
-            </p>
-            <h2 className="mt-4 text-4xl font-semibold tracking-[-0.045em] sm:text-6xl">
+            <h2 className="font-display text-4xl tracking-[-0.045em] sm:text-6xl">
               Commit the source.
               <br />
               Verify the scope.
@@ -516,7 +464,7 @@ export function LandingFilm() {
                   Client request
                 </label>
                 <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-                  Source remains unchanged
+                  Source stays unchanged
                 </span>
               </div>
               <textarea
@@ -525,14 +473,14 @@ export function LandingFilm() {
                 onChange={(event) => updateRequest(event.target.value)}
                 rows={8}
                 maxLength={MAX_REQUEST_LENGTH}
-                placeholder="Paste the email, message, or request exactly as received…"
+                placeholder="Paste the email, message, or request exactly as received..."
                 aria-invalid={error ? true : undefined}
                 aria-describedby={
                   error
                     ? "landing-request-error landing-request-count"
                     : "landing-request-count"
                 }
-                className="mt-3 w-full resize-y border border-line bg-paper p-4 text-sm leading-relaxed outline-none placeholder:text-muted/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="mt-3 w-full resize-y border border-line bg-background p-4 text-sm leading-relaxed outline-none placeholder:text-muted/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               />
               {error ? (
                 <p
@@ -577,7 +525,7 @@ export function LandingFilm() {
                 type="submit"
                 disabled={committing}
                 aria-busy={committing}
-                className="inline-flex min-h-11 cursor-pointer items-center bg-ink px-5 text-sm font-medium text-paper transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-50"
+                className="inline-flex min-h-11 cursor-pointer items-center bg-brand px-5 text-sm font-medium text-paper transition-colors hover:bg-brand-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-wait disabled:opacity-50"
               >
                 {committing ? "████████████" : "Analyse request"}
               </button>

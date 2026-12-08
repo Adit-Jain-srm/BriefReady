@@ -1,3 +1,3 @@
-export const SAMPLE_REQUEST = `Hi — we need a modern website quickly with a contact form and an admin dashboard. Keep it simple and user-friendly. No payment gateway for now. We will provide the logo and copy. Launch ASAP if possible.`;
+export const SAMPLE_REQUEST = `Hi - we need a modern website quickly with a contact form and an admin dashboard. Keep it simple and user-friendly. No payment gateway for now. We will provide the logo and copy. Launch ASAP if possible.`;
 
 export const SAMPLE_DETAILED = `Please build a 5-page marketing website in Next.js with a contact form (name, email, message) that emails submissions to hello@example.com. Include an admin dashboard for viewing form submissions. Client will supply brand guidelines by 15 March. Budget is $4,500. Acceptance: mobile responsive, Lighthouse performance over 90, and sign-off from the marketing lead. Do not include a blog in v1.`;
