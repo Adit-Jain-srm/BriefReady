@@ -1,21 +1,16 @@
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from "docx";
-import PDFDocument, { registerStdFonts } from "pdfkit";
-import Helvetica from "pdfkit/standard-fonts/Helvetica";
-import HelveticaBold from "pdfkit/standard-fonts/HelveticaBold";
-import HelveticaOblique from "pdfkit/standard-fonts/HelveticaOblique";
 import { z } from "zod";
 import {
   analysisResultSchema,
   briefToPlainText,
   buildExportDocument,
+  buildAcceptanceCriteria,
+  buildWorkPack,
   canonicalizeConfirmedScope,
   hashCanonical,
   type AcceptanceCriterion,
-  type ExportDocument,
   type WorkPack,
 } from "@/core";
-
-registerStdFonts(Helvetica, HelveticaBold, HelveticaOblique);
+import { sanitizeClientAnalysis } from "@/server/security/sanitize-analysis";
 
 const acceptanceCriterionSchema = z.object({
   id: z.string().min(1),
@@ -74,8 +69,7 @@ function appendPlanningText(
         "Acceptance criteria",
         ...(acceptance.length
           ? acceptance.map(
-              (criterion) =>
-                `- [${criterion.status}] ${criterion.description}`,
+              (criterion) => `- [${criterion.status}] ${criterion.description}`,
             )
           : ["No acceptance criteria."]),
       ].join("\n"),
@@ -87,166 +81,13 @@ function appendPlanningText(
       [
         "Work pack",
         ...(workPack.tasks.length
-          ? workPack.tasks.map(
-              (task, index) => `${index + 1}. ${task.title}`,
-            )
+          ? workPack.tasks.map((task, index) => `${index + 1}. ${task.title}`)
           : ["No work tasks."]),
       ].join("\n"),
     );
   }
 
   return sections.join("\n\n");
-}
-
-function renderDocx(document: ExportDocument, fingerprint: string) {
-  const children: Paragraph[] = [
-    new Paragraph({
-      text: document.title,
-      heading: HeadingLevel.TITLE,
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: `Readiness: ${document.metadata.readiness_score} · ${document.metadata.readiness_band}`,
-          italics: true,
-        }),
-      ],
-    }),
-    new Paragraph({
-      children: [
-        new TextRun({
-          text: `Fingerprint: ${fingerprint}`,
-          font: "Courier New",
-          size: 18,
-        }),
-      ],
-    }),
-  ];
-
-  for (const section of document.children) {
-    children.push(
-      new Paragraph({
-        text: section.heading,
-        heading: HeadingLevel.HEADING_1,
-      }),
-    );
-
-    for (const block of section.children) {
-      if (block.type === "paragraph") {
-        children.push(new Paragraph({ text: block.text }));
-        continue;
-      }
-
-      block.items.forEach((item, index) => {
-        const prefix = block.ordered ? `${index + 1}. ` : "• ";
-        const status = item.status ? ` [${item.status}]` : "";
-        children.push(
-          new Paragraph({
-            children: [
-              new TextRun({
-                text: `${prefix}${item.text}${status}`,
-              }),
-            ],
-          }),
-        );
-        for (const quote of item.evidence_quotes) {
-          children.push(
-            new Paragraph({
-              children: [
-                new TextRun({
-                  text: `Evidence: “${quote}”`,
-                  italics: true,
-                  color: "666666",
-                }),
-              ],
-              indent: { left: 360 },
-            }),
-          );
-        }
-      });
-    }
-  }
-
-  return Packer.toBuffer(
-    new Document({
-      creator: "BriefReady",
-      title: document.title,
-      description: "Evidence-backed project brief",
-      sections: [{ children }],
-    }),
-  );
-}
-
-function renderPdf(
-  document: ExportDocument,
-  fingerprint: string,
-): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const pdf = new PDFDocument({
-      size: "A4",
-      margins: { top: 54, right: 54, bottom: 54, left: 54 },
-      info: {
-        Title: document.title,
-        Author: "BriefReady",
-        Subject: `Scope fingerprint ${fingerprint}`,
-      },
-    });
-    const chunks: Buffer[] = [];
-
-    pdf.on("data", (chunk: Buffer) => chunks.push(chunk));
-    pdf.on("error", reject);
-    pdf.on("end", () => {
-      resolve(new Uint8Array(Buffer.concat(chunks)));
-    });
-
-    pdf.font("Helvetica-Bold").fontSize(22).text(document.title);
-    pdf.moveDown(0.5);
-    pdf
-      .font("Helvetica")
-      .fontSize(9)
-      .fillColor("#555555")
-      .text(
-        `Readiness: ${document.metadata.readiness_score} · ${document.metadata.readiness_band}`,
-      );
-    if (fingerprint && fingerprint !== "unsigned") {
-      pdf.text(`Fingerprint: ${fingerprint}`);
-    }
-    pdf.fillColor("#141414").moveDown(1.2);
-
-    for (const section of document.children) {
-      pdf.font("Helvetica-Bold").fontSize(14).text(section.heading);
-      pdf.moveDown(0.35);
-
-      for (const block of section.children) {
-        if (block.type === "paragraph") {
-          pdf.font("Helvetica").fontSize(10).text(block.text);
-          pdf.moveDown(0.55);
-          continue;
-        }
-
-        block.items.forEach((item, index) => {
-          const prefix = block.ordered ? `${index + 1}.` : "•";
-          const status = item.status ? ` [${item.status}]` : "";
-          pdf
-            .font("Helvetica")
-            .fontSize(10)
-            .text(`${prefix} ${item.text}${status}`, { indent: 8 });
-          for (const quote of item.evidence_quotes) {
-            pdf
-              .font("Helvetica-Oblique")
-              .fontSize(8)
-              .fillColor("#666666")
-              .text(`Evidence: “${quote}”`, { indent: 22 });
-            pdf.fillColor("#141414");
-          }
-          pdf.moveDown(0.3);
-        });
-      }
-      pdf.moveDown(0.7);
-    }
-
-    pdf.end();
-  });
 }
 
 /**
@@ -258,37 +99,22 @@ function filterExportExtras(
   acceptance?: AcceptanceCriterion[],
   workPack?: WorkPack,
 ): { acceptance?: AcceptanceCriterion[]; workPack?: WorkPack } {
-  const confirmed = new Map(
-    analysis.requirements
-      .filter(
-        (requirement) =>
-          requirement.status === "confirmed" &&
-          requirement.polarity === "include",
-      )
-      .map((requirement) => [requirement.id, requirement]),
+  // The client selects rows. Render their wording from the current ledger.
+  const selectionKey = (row: {
+    requirement_ids: string[];
+    evidence_quotes: string[];
+  }) => JSON.stringify([row.requirement_ids, row.evidence_quotes]);
+  const selectedCriteria = new Set(
+    (acceptance ?? [])
+      .filter((row) => row.status === "confirmed")
+      .map(selectionKey),
   );
-
-  const grounded = (requirementIds: string[], quotes: string[]): boolean => {
-    if (requirementIds.length === 0) return false;
-    if (!requirementIds.every((id) => confirmed.has(id))) return false;
-    const allowed = new Set(
-      requirementIds.flatMap((id) => {
-        const quote = confirmed.get(id)?.source_quote?.trim() ?? "";
-        return quote ? [quote] : [];
-      }),
-    );
-    if (quotes.length === 0) return false;
-    return quotes.every((quote) => allowed.has(quote.trim()));
-  };
-
-  const safeAcceptance = (acceptance ?? []).filter(
-    (criterion) =>
-      criterion.status === "confirmed" &&
-      grounded(criterion.requirement_ids, criterion.evidence_quotes),
-  );
-
-  const safeTasks = (workPack?.tasks ?? []).filter((task) =>
-    grounded(task.requirement_ids, task.evidence_quotes),
+  const safeAcceptance = buildAcceptanceCriteria(analysis)
+    .filter((row) => selectedCriteria.has(selectionKey(row)))
+    .map((row) => ({ ...row, status: "confirmed" as const }));
+  const selectedTasks = new Set(workPack?.tasks.map(selectionKey));
+  const safeTasks = buildWorkPack(analysis).tasks.filter((row) =>
+    selectedTasks.has(selectionKey(row)),
   );
 
   return {
@@ -308,7 +134,8 @@ export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
     };
   }
 
-  const { analysis, format } = parsed.data;
+  const analysis = sanitizeClientAnalysis(parsed.data.analysis);
+  const { format } = parsed.data;
   const { acceptance, workPack } = filterExportExtras(
     analysis,
     parsed.data.acceptance,
@@ -353,12 +180,13 @@ export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
       acceptance,
       workPack,
     });
-    const data =
+    const encode =
       format === "docx"
-        ? new Uint8Array(
-            await renderDocx(document, fingerprint ?? "unsigned"),
-          )
-        : await renderPdf(document, fingerprint ?? "unsigned");
+        ? (await import("@/server/export/docx")).renderDocx
+        : (await import("@/server/export/pdf")).renderPdf;
+    const data = new Uint8Array(
+      await encode(document, fingerprint ?? "unsigned"),
+    );
 
     return {
       ok: true,

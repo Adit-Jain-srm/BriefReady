@@ -1,15 +1,12 @@
+import { readJson } from "@/server/http/read-json";
 import { NextResponse } from "next/server";
 import { runReply } from "@/server/usecases/reply";
 
 export async function POST(req: Request) {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const parsed = await readJson(req, "reply");
+  if (!parsed.ok) return parsed.response;
 
-  const outcome = await runReply(body);
+  const outcome = await runReply(parsed.body);
   if (!outcome.ok) {
     return NextResponse.json(
       { error: outcome.error },

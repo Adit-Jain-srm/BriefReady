@@ -179,7 +179,9 @@ export function briefToPlainText(
     "",
   ];
   for (const s of sections) {
-    parts.push(s.heading);
+    const label =
+      s.status === "confirmed" ? "Confirmed" : "To be confirmed";
+    parts.push(`${s.heading} [${label}]`);
     parts.push(s.body);
     parts.push("");
   }

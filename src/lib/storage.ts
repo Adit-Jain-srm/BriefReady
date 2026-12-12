@@ -1,8 +1,13 @@
 import { z } from "zod";
-import { analysisResultSchema } from "@/core/domain/schemas";
+import {
+  analysisResultSchema,
+  analyzeInputSchema,
+} from "@/core/domain/schemas";
+import { restoreReplyEvidence } from "@/core/evidence/corpus";
 
 export const DRAFT_KEY_V1 = "briefready:draft:v1";
 export const DRAFT_KEY_V2 = "briefready:draft:v2";
+/** sessionStorage key written by landing ceremony → consumed once on /app hydrate */
 export const CEREMONY_REQUEST_KEY = "briefready:ceremony:request";
 
 export const workspaceStageSchema = z.enum([
@@ -67,7 +72,8 @@ export interface DraftState {
   updatedAt: string;
 }
 
-export type SaveDraftResult = { ok: true } | { ok: false; reason: "quota" | "private" };
+export type SaveDraftResult =
+  { ok: true } | { ok: false; reason: "quota" | "private" };
 
 function emptyDraft(partial?: Partial<DraftV2>): DraftV2 {
   return draftV2Schema.parse({
@@ -90,7 +96,11 @@ function emptyDraft(partial?: Partial<DraftV2>): DraftV2 {
 
 export function parseDraftV2(raw: unknown): DraftV2 | null {
   const parsed = draftV2Schema.safeParse(raw);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) return null;
+  const draft = parsed.data;
+  if (draft.result)
+    draft.result = restoreReplyEvidence(draft.request, draft.result);
+  return draft;
 }
 
 export function migrateV1ToV2(raw: unknown): DraftV2 | null {
@@ -102,14 +112,16 @@ export function migrateV1ToV2(raw: unknown): DraftV2 | null {
   if (v1.result != null) {
     const r = analysisResultSchema.safeParse(v1.result);
     if (!r.success) return null;
-    result = r.data;
+    result = restoreReplyEvidence(v1.request, r.data);
   }
 
   return emptyDraft({
     request: v1.request,
     result,
     updatedAt:
-      typeof v1.updatedAt === "string" ? v1.updatedAt : new Date().toISOString(),
+      typeof v1.updatedAt === "string"
+        ? v1.updatedAt
+        : new Date().toISOString(),
   });
 }
 
@@ -177,19 +189,22 @@ export function takeCeremonyRequest(): string | null {
   if (typeof window === "undefined") return null;
   try {
     const value = sessionStorage.getItem(CEREMONY_REQUEST_KEY);
-    if (value == null) return null;
     sessionStorage.removeItem(CEREMONY_REQUEST_KEY);
-    return value;
+    const input = analyzeInputSchema.safeParse({ request: value });
+    return input.success ? input.data.request : null;
   } catch {
     return null;
   }
 }
 
-export function setCeremonyRequest(request: string): void {
-  if (typeof window === "undefined") return;
+export function setCeremonyRequest(request: string): boolean {
+  if (typeof window === "undefined") return false;
   try {
-    sessionStorage.setItem(CEREMONY_REQUEST_KEY, request);
+    const input = analyzeInputSchema.safeParse({ request });
+    if (!input.success) return false;
+    sessionStorage.setItem(CEREMONY_REQUEST_KEY, input.data.request);
+    return true;
   } catch {
-    // ignore
+    return false;
   }
 }

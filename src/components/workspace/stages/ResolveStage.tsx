@@ -1,29 +1,28 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import {
-  CheckCircle,
-  CircleNotch,
-  Copy,
-  WarningCircle,
-} from "@phosphor-icons/react";
-import {
-  askOrder,
-  buildDependencyGraph,
-} from "@/core/dependencies/graph";
+import type { AnalysisResult } from "@/core/domain";
+import { focusWorkspace } from "../focus";
+import { isAnalysisStale } from "../workspace-state";
+import { CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { askOrder, buildDependencyGraph } from "@/core/dependencies/graph";
 import { optimizeClarifications } from "@/core/clarification/optimize";
-import { copyText } from "@/lib/clipboard";
+import { CopyButton } from "@/components/CopyButton";
+import { downloadBlob } from "@/lib/download";
 import { cn } from "@/lib/utils";
-import {
-  requirementStatusTone,
-  statusToneClass,
-} from "../statusStyles";
+import { requirementStatusTone, statusToneClass } from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 
 export function ResolveStage() {
   const { state, dispatch, submitReplies, chooseConflict } = useWorkspace();
-  const { result, replyAnswers, loading, error, copied } = state;
-  const [composer, setComposer] = useState<string | null>(null);
+  const { result, replyAnswers, loading, error } = state;
+  const stale = isAnalysisStale(state);
+  const [message, setMessage] = useState<{
+    source: AnalysisResult;
+    body: string;
+  } | null>(null);
+  const composer = message?.source === result ? message.body : null;
+  const [composeError, setComposeError] = useState<string | null>(null);
   const [composeLoading, setComposeLoading] = useState(false);
   const [focusId, setFocusId] = useState<string | null>(null);
 
@@ -60,6 +59,7 @@ export function ResolveStage() {
 
   const composeMessage = async () => {
     setComposeLoading(true);
+    setComposeError(null);
     try {
       const res = await fetch("/api/compose", {
         method: "POST",
@@ -77,9 +77,12 @@ export function ResolveStage() {
           : typeof data.body === "string"
             ? data.body
             : JSON.stringify(data, null, 2);
-      setComposer(body);
+      setMessage({ source: result, body });
+      requestAnimationFrame(() =>
+        document.getElementById("client-message")?.focus(),
+      );
     } catch (err) {
-      setComposer(err instanceof Error ? err.message : "Compose failed");
+      setComposeError(err instanceof Error ? err.message : "Compose failed");
     } finally {
       setComposeLoading(false);
     }
@@ -88,12 +91,10 @@ export function ResolveStage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-base font-semibold tracking-tight">
-          Ask and resolve
-        </h2>
+        <h2 className="font-display text-3xl">Ask and resolve</h2>
         <p className="text-sm text-muted">
-          Choose conflict sides, follow the minimum clarification set, compose a
-          client message, then re-audit.
+          Start with the priority questions. Enter the client’s answers to
+          update the scope.
         </p>
       </div>
 
@@ -104,23 +105,41 @@ export function ResolveStage() {
         </p>
       )}
 
+      {stale && (
+        <p
+          role="status"
+          className="flex items-start gap-2 border border-line bg-surface p-3 text-sm"
+        >
+          <WarningCircle size={18} className="mt-0.5 shrink-0" />
+          Request text changed since analysis. Re-analyse before resolving
+          conflicts or applying replies.
+        </p>
+      )}
+
       {plan && plan.question_ids.length > 0 && (
         <section className="border border-line bg-surface p-4">
           <h3 className="text-sm font-semibold">
             Ask these {plan.question_ids.length} first
           </h3>
           <p className="mt-1 text-xs text-muted">
-            Target {plan.target_band} · estimated score {plan.estimated_score}
+            Estimated readiness after clarification · {plan.estimated_score} /
+            100
           </p>
-          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm">
-            {plan.question_ids.map((id) => {
+          <ol className="mt-2 list-decimal divide-y divide-line pl-5 text-sm">
+            {plan.question_ids.map((id, index) => {
               const q = result.questions.find((x) => x.id === id);
               return (
-                <li key={id}>
+                <li
+                  key={id}
+                  className="resolve-order-row"
+                  style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+                >
                   <button
                     type="button"
-                    className="cursor-pointer text-left underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                    onClick={() => setFocusId(id)}
+                    className="min-h-11 w-full py-2 text-left text-brand underline-offset-2 hover:underline"
+                    onClick={() =>
+                      document.getElementById("answer-" + id)?.focus()
+                    }
                   >
                     {q?.question ?? id}
                   </button>
@@ -131,30 +150,40 @@ export function ResolveStage() {
         </section>
       )}
 
+      {graphView.items.length === 0 &&
+        result.conflicts.every((c) => c.resolution !== "open") &&
+        result.questions.length === 0 && (
+          <p className="border border-dashed border-line p-4 text-sm text-muted">
+            Nothing left to resolve — no open conflicts or clarification
+            questions.
+          </p>
+        )}
+
       {graphView.items.length > 0 && (
-        <section aria-labelledby="ask-order-heading" className="border border-line">
-          <div className="flex items-end justify-between gap-3 border-b border-line px-4 py-3">
-            <div>
-              <h3 id="ask-order-heading" className="text-sm font-semibold">
-                Resolve order
-              </h3>
-              <p className="mt-0.5 text-xs text-muted">
-                Dependency-aware sequence — unblock earlier nodes first.
-              </p>
-            </div>
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted">
-              {graphView.items.length} steps
-            </span>
-          </div>
+        <details
+          className="border-y border-line"
+          open={graphView.cycles.length > 0}
+        >
+          <summary className="py-3 text-sm font-medium">
+            Resolve order · {graphView.items.length} steps
+          </summary>
           {graphView.cycles.length > 0 && (
-            <p
-              className={cn(
-                "border-b border-danger px-4 py-2 text-xs",
-                statusToneClass("conflict"),
-              )}
+            <div
+              role="status"
+              className="flex items-start gap-2 border-b border-line px-4 py-2 text-xs text-ink"
             >
-              Cycle detected — order is best-effort for looped nodes.
-            </p>
+              <WarningCircle size={14} className="mt-0.5 shrink-0" />
+              <span>
+                {graphView.cycles.length} dependency cycle
+                {graphView.cycles.length === 1 ? "" : "s"} detected — listed
+                order is best-effort for looped nodes (
+                {graphView.cycles
+                  .slice(0, 2)
+                  .map((c) => c.join(" → "))
+                  .join("; ")}
+                ).
+              </span>
+            </div>
           )}
           <ol className="divide-y divide-line">
             {graphView.items.slice(0, 24).map((node, index) => {
@@ -167,7 +196,8 @@ export function ResolveStage() {
                   <button
                     type="button"
                     onClick={() => {
-                      if (isQuestion) setFocusId(node.ref_id);
+                      const prefix = isQuestion ? "answer-" : "conflict-";
+                      document.getElementById(prefix + node.ref_id)?.focus();
                     }}
                     className="flex min-h-11 w-full cursor-pointer items-start gap-3 px-4 py-3 text-left transition hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ink"
                   >
@@ -193,7 +223,11 @@ export function ResolveStage() {
                             ),
                           )}
                         >
-                          {resolved ? "done" : node.status}
+                          {answered
+                            ? "drafted"
+                            : resolved
+                              ? "done"
+                              : node.status}
                         </span>
                       </span>
                       <span className="mt-1 block text-sm text-ink">
@@ -205,30 +239,39 @@ export function ResolveStage() {
               );
             })}
           </ol>
-        </section>
+        </details>
       )}
 
       {result.conflicts.length > 0 && (
         <section className="space-y-3">
-          <h3 className="text-sm font-semibold">Conflicts</h3>
+          <div>
+            <h3 className="text-sm font-semibold">Conflicts</h3>
+            <p className="mt-1 text-xs text-muted">
+              Your choice is recorded as a manual decision. Use a client reply
+              for a verified answer.
+            </p>
+          </div>
           {result.conflicts.map((c) => (
-            <div key={c.id} className="border border-line bg-surface p-4">
+            <div
+              key={c.id}
+              id={"conflict-" + c.id}
+              tabIndex={-1}
+              className="border border-line bg-surface p-4"
+            >
               <p className="text-sm font-medium">{c.explanation}</p>
               <p
                 className={cn(
                   "mt-1 text-xs",
                   statusToneClass(
                     requirementStatusTone(
-                      c.chosen_side_index != null
-                        ? "confirmed"
-                        : "conflicted",
+                      c.chosen_side_index != null ? "confirmed" : "conflicted",
                     ),
                   ),
                 )}
               >
                 Category {c.category}
                 {c.chosen_side_index != null
-                  ? ` · chosen side ${c.chosen_side_index} (${c.resolution})`
+                  ? ` · chosen side ${c.chosen_side_index + 1} (${c.resolution})`
                   : " · open"}
               </p>
               <ul className="mt-3 space-y-2">
@@ -236,13 +279,24 @@ export function ResolveStage() {
                   <li key={side.requirement_id}>
                     <button
                       type="button"
-                      disabled={loading}
+                      disabled={loading || stale || c.resolution !== "open"}
                       onClick={() => void chooseConflict(c.id, idx)}
-                      className="flex min-h-11 w-full cursor-pointer items-start gap-2 border border-line px-3 py-2 text-left text-sm transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40"
+                      className={
+                        c.chosen_side_index === idx
+                          ? "flex min-h-11 w-full cursor-pointer items-start gap-2 border border-ink bg-paper px-3 py-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40"
+                          : "flex min-h-11 w-full cursor-pointer items-start gap-2 border border-line px-3 py-2 text-left text-sm transition hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:opacity-40"
+                      }
                     >
-                      <span className="font-mono text-xs text-muted">{idx}</span>
+                      <span className="font-mono text-xs text-muted">
+                        {idx + 1}
+                      </span>
                       <span>
                         {side.title}
+                        {c.chosen_side_index === idx && (
+                          <span className="ml-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted">
+                            Selected
+                          </span>
+                        )}
                         <span className="mt-0.5 block font-mono text-[12px] text-muted">
                           “{side.source_quote}”
                         </span>
@@ -259,78 +313,69 @@ export function ResolveStage() {
       <section className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Clarification questions</h3>
-          <button
-            type="button"
-            onClick={async () => {
-              const ok = await copyText(questionsText);
-              if (ok) {
-                dispatch({ type: "SET_COPIED", copied: "questions" });
-                setTimeout(
-                  () => dispatch({ type: "SET_COPIED", copied: null }),
-                  1800,
-                );
-              }
-            }}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-3 text-sm hover:border-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          >
-            {copied === "questions" ? (
-              <CheckCircle size={16} />
-            ) : (
-              <Copy size={16} />
-            )}
-            {copied === "questions" ? "Copied" : "Copy questions"}
-          </button>
+          <CopyButton text={questionsText} label="Copy questions" />
         </div>
 
         {result.questions.length === 0 ? (
           <p className="text-sm text-muted">No open questions.</p>
         ) : (
-          result.questions.map((q) => (
-            <div
-              key={q.id}
-              id={`question-${q.id}`}
-              className={
-                focusId === q.id
-                  ? "border border-ink bg-surface p-3"
-                  : "border border-line bg-surface p-3"
-              }
-            >
-              <div className="mb-1.5 flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-muted">
-                <span>P{q.priority}</span>
-                <span>{q.addresses}</span>
-                {plan?.question_ids.includes(q.id) && (
-                  <span className="text-ink">priority ask</span>
-                )}
-              </div>
-              <p className="text-sm">{q.question}</p>
-              <label className="sr-only" htmlFor={`answer-${q.id}`}>
-                Answer for {q.question}
-              </label>
-              <textarea
-                id={`answer-${q.id}`}
-                value={replyAnswers[q.id] ?? ""}
-                onChange={(e) =>
-                  dispatch({
-                    type: "SET_REPLY_ANSWER",
-                    questionId: q.id,
-                    answer: e.target.value,
-                  })
+          <div className="grid gap-3 xl:grid-cols-2">
+            {result.questions.map((q) => (
+              <div
+                key={q.id}
+                id={`question-${q.id}`}
+                className={
+                  focusId === q.id
+                    ? "answer-field border border-ink bg-surface p-3"
+                    : "answer-field border border-line bg-surface p-3"
                 }
-                onFocus={() => setFocusId(q.id)}
-                placeholder="Client answer…"
-                rows={2}
-                className="mt-2 w-full border border-line bg-paper p-2 text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              />
-            </div>
-          ))
+              >
+                <div className="mb-1.5 flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-muted">
+                  <span>P{q.priority}</span>
+                  <span>{q.addresses}</span>
+                  {plan?.question_ids.includes(q.id) && (
+                    <span className="text-ink">priority ask</span>
+                  )}
+                </div>
+                <p className="text-sm">{q.question}</p>
+                <label className="sr-only" htmlFor={`answer-${q.id}`}>
+                  Answer for {q.question}
+                </label>
+                <textarea
+                  id={`answer-${q.id}`}
+                  value={replyAnswers[q.id] ?? ""}
+                  readOnly={loading}
+                  onChange={(e) =>
+                    dispatch({
+                      type: "SET_REPLY_ANSWER",
+                      questionId: q.id,
+                      answer: e.target.value,
+                    })
+                  }
+                  onFocus={() => setFocusId(q.id)}
+                  placeholder="Client answer…"
+                  rows={2}
+                  className="mt-2 w-full border border-line bg-paper p-2 text-base sm:text-sm outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                />
+              </div>
+            ))}
+          </div>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        <div className="answer-actions sticky bottom-0 grid grid-cols-[1fr_1.3fr] gap-2 border-t border-line bg-paper py-2 sm:flex">
           <button
             type="button"
-            disabled={loading || result.questions.length === 0}
-            onClick={() => void submitReplies()}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[2px] border border-brand bg-brand px-5 py-2.5 text-sm font-medium text-paper transition-colors enabled:hover:border-brand-hover enabled:hover:bg-brand-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
+            disabled={
+              loading ||
+              stale ||
+              !Object.values(replyAnswers).some((answer) => answer.trim())
+            }
+            onClick={async (event) => {
+              const button = event.currentTarget;
+              await submitReplies();
+              if (button.isConnected) focusWorkspace();
+            }}
+            className="inline-flex min-h-11 items-center justify-center gap-2 border border-brand bg-brand px-2 py-2 text-sm font-medium text-paper transition-colors enabled:hover:bg-brand-hover disabled:opacity-50 sm:px-5"
           >
             {loading ? (
               <>
@@ -343,9 +388,14 @@ export function ResolveStage() {
           </button>
           <button
             type="button"
-            disabled={composeLoading || result.questions.length === 0}
+            disabled={
+              loading ||
+              composeLoading ||
+              stale ||
+              result.questions.length === 0
+            }
             onClick={() => void composeMessage()}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-2 border border-line px-4 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-11 items-center justify-center gap-2 border border-line px-2 text-sm enabled:hover:border-ink disabled:opacity-50 sm:px-4"
           >
             {composeLoading ? (
               <CircleNotch size={16} className="animate-spin" />
@@ -354,46 +404,30 @@ export function ResolveStage() {
           </button>
         </div>
 
+        {composeError && (
+          <p role="alert" className="flex gap-2 border border-line p-3 text-sm">
+            <WarningCircle size={18} className="shrink-0" />
+            {composeError}
+          </p>
+        )}
+
         {composer && (
           <div className="space-y-2">
             <textarea
               readOnly
+              id="client-message"
+              aria-label="Client message"
               value={composer}
               rows={8}
               className="w-full border border-line bg-surface p-3 font-mono text-xs"
             />
             <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  const ok = await copyText(composer);
-                  if (ok) {
-                    dispatch({ type: "SET_COPIED", copied: "composer" });
-                    setTimeout(
-                      () => dispatch({ type: "SET_COPIED", copied: null }),
-                      1800,
-                    );
-                  }
-                }}
-                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 border border-line px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              >
-                {copied === "composer" ? (
-                  <CheckCircle size={16} />
-                ) : (
-                  <Copy size={16} />
-                )}
-                Copy message
-              </button>
+              <CopyButton text={composer} label="Copy message" />
               <button
                 type="button"
                 onClick={() => {
                   const blob = new Blob([composer], { type: "text/plain" });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement("a");
-                  a.href = url;
-                  a.download = "briefready-client-message.txt";
-                  a.click();
-                  URL.revokeObjectURL(url);
+                  downloadBlob(blob, "briefready-client-message.txt");
                 }}
                 className="min-h-11 cursor-pointer border border-line px-3 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >

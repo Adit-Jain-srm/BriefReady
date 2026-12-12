@@ -61,4 +61,31 @@ describe("SFX preferences", () => {
 
     expect(AudioContextConstructor).not.toHaveBeenCalled();
   });
+  it("notifies subscribers when the local preference changes", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn().mockReturnValue({
+        matches: false,
+        media: "(prefers-reduced-motion: reduce)",
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    );
+    const { isSfxEnabled, setSfxEnabled, subscribeSfxEnabled } =
+      await import("@/lib/sfx");
+    const listener = vi.fn();
+    const unsubscribe = subscribeSfxEnabled(listener);
+
+    setSfxEnabled(true);
+    expect(isSfxEnabled()).toBe(true);
+    expect(listener).toHaveBeenCalledOnce();
+
+    unsubscribe();
+    setSfxEnabled(false);
+    expect(listener).toHaveBeenCalledOnce();
+  });
 });

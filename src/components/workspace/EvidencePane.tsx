@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 
 export function EvidencePane({
@@ -12,28 +12,45 @@ export function EvidencePane({
   highlight: { start: number; end: number } | null;
   className?: string;
 }) {
-  const nodes = useMemo(() => {
-    if (!highlight || highlight.start < 0 || highlight.end <= highlight.start) {
-      return [<span key="all">{text}</span>];
-    }
-    const { start, end } = highlight;
-    return [
-      <span key="a">{text.slice(0, start)}</span>,
-      <mark key="m" className="mark-evidence rounded-[2px] px-0.5">
-        {text.slice(start, end)}
-      </mark>,
-      <span key="b">{text.slice(end)}</span>,
-    ];
-  }, [text, highlight]);
+  const markRef = useRef<HTMLElement | null>(null);
+
+  const start = highlight != null ? Math.min(highlight.start, text.length) : -1;
+  const end = highlight != null ? Math.min(highlight.end, text.length) : -1;
+  const hasMark = highlight != null && start >= 0 && end > start;
+
+  useEffect(() => {
+    if (!hasMark) return;
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    markRef.current?.scrollIntoView({
+      block: "nearest",
+      behavior: reduceMotion ? "auto" : "smooth",
+    });
+  }, [hasMark, start, end, text]);
 
   return (
     <div
       className={cn(
-        "bg-surface border border-line p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap",
+        "max-h-[48svh] overflow-y-auto border border-line bg-surface p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]",
         className,
       )}
     >
-      {nodes}
+      {!hasMark ? (
+        <span>{text}</span>
+      ) : (
+        <>
+          <span>{text.slice(0, start)}</span>
+          <mark
+            key={`${start}-${end}`}
+            ref={markRef}
+            className="mark-evidence rounded-sm px-0.5"
+          >
+            {text.slice(start, end)}
+          </mark>
+          <span>{text.slice(end)}</span>
+        </>
+      )}
     </div>
   );
 }

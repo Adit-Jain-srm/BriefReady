@@ -26,7 +26,6 @@ function prefersReducedMotion(): boolean {
 
 export function isSfxEnabled(): boolean {
   if (typeof window === "undefined" || prefersReducedMotion()) return false;
-
   try {
     return window.localStorage.getItem(STORAGE_KEY) === "1";
   } catch {
@@ -54,7 +53,7 @@ export function subscribeSfxEnabled(listener: () => void): () => void {
   if (typeof window === "undefined") return NOOP;
 
   const handleStorage = (event: StorageEvent) => {
-    if (event.key === STORAGE_KEY) listener();
+    if (event.key === STORAGE_KEY || event.key === null) listener();
   };
   let media: MediaQueryList | null = null;
   if (typeof window.matchMedia === "function") {
@@ -174,6 +173,7 @@ export function sfxStageTick(): void {
   playTones([{ freq: 520, dur: 0.06, gain: 0.028, type: "triangle" }]);
 }
 
+/** Soft resolve chord when analyse completes. */
 export function sfxAnalyseDone(): void {
   playTones([
     { freq: 392, dur: 0.09, gain: 0.03, type: "sine" },

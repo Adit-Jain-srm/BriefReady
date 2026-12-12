@@ -223,6 +223,12 @@ export interface AnalysisClarificationPlan {
 
 export interface AnalysisResult {
   original_request: string;
+  /**
+   * Verbatim client follow-up text used as reply evidence.
+   * Highlight offsets for provenance=client_reply are relative to
+   * original_request + "\\n\\n[Client Follow-Up Reply]\\n" + reply_evidence.
+   */
+  reply_evidence?: string;
   requirements: Requirement[];
   conflicts: Conflict[];
   ambiguities: AmbiguityHit[];

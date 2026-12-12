@@ -1,17 +1,14 @@
+import { readJson } from "@/server/http/read-json";
 import { NextResponse } from "next/server";
 import { runExport } from "@/server/usecases/export";
 
 export const runtime = "nodejs";
 
 export async function POST(request: Request) {
-  let requestBody: unknown;
-  try {
-    requestBody = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
-  }
+  const parsed = await readJson(request, "export");
+  if (!parsed.ok) return parsed.response;
 
-  const outcome = await runExport(requestBody);
+  const outcome = await runExport(parsed.body);
   if (!outcome.ok) {
     return NextResponse.json(
       { error: outcome.error },

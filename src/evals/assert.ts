@@ -4,6 +4,7 @@ import {
   analyzeRequest,
   applyReply,
   compareAnalyses,
+  evidenceCorpus,
   type AzureProposal,
 } from "@/core";
 
@@ -12,7 +13,7 @@ function quoteInvariantFailures(
   analysis: AnalysisResult,
 ): EvalFailure[] {
   const failures: EvalFailure[] = [];
-  const source = analysis.original_request;
+  const source = evidenceCorpus(analysis);
   for (const r of analysis.requirements) {
     if (r.status === "missing") {
       if (r.source_quote) {
@@ -32,7 +33,8 @@ function quoteInvariantFailures(
       });
       continue;
     }
-    if (!source.includes(r.source_quote)) {
+    if (r.source_start == null || r.source_end == null ||
+      source.slice(r.source_start, r.source_end) !== r.source_quote) {
       failures.push({
         case_id: caseId,
         check: "quote_subseteq",

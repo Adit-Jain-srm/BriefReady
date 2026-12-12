@@ -17,6 +17,7 @@ export { compareAnalyses } from "./drift/compare";
 export type { DriftReport, DriftItem, DriftKind } from "./drift/compare";
 export {
   applyReply,
+  evidenceCorpus,
   chooseConflictSide,
 } from "./reply/apply";
 export type {

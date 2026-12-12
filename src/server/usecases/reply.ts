@@ -8,6 +8,7 @@ import {
   chooseConflictSide,
   type ApplyReplyResult,
 } from "@/core/reply/apply";
+import { sanitizeClientAnalysis } from "@/server/security/sanitize-analysis";
 
 const replyInputSchema = z.object({
   analysis: analysisResultSchema,
@@ -71,7 +72,7 @@ export async function runReply(body: unknown): Promise<ReplyUseCaseResult> {
   }
 
   try {
-    let analysis = parsed.data.analysis;
+    let analysis = sanitizeClientAnalysis(parsed.data.analysis);
 
     if (parsed.data.choose_conflict) {
       analysis = chooseConflictSide(

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { analyzeRequest, applyReply, evidenceCorpus } from "@/core";
 import {
   DRAFT_KEY_V1,
   DRAFT_KEY_V2,
@@ -8,6 +9,8 @@ import {
   migrateV1ToV2,
   parseDraftV2,
   saveDraft,
+  setCeremonyRequest,
+  takeCeremonyRequest,
 } from "@/lib/storage";
 
 function memoryStorage() {
@@ -29,6 +32,48 @@ function memoryStorage() {
 }
 
 describe("draft v2 storage", () => {
+  it("only starts a handoff when the complete request can be stored", () => {
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("sessionStorage", memoryStorage());
+    const request = "Please make a website with a booking form.";
+    expect(setCeremonyRequest(request)).toBe(true);
+    expect(takeCeremonyRequest()).toBe(request);
+    expect(takeCeremonyRequest()).toBeNull();
+    expect(setCeremonyRequest("a".repeat(20_001))).toBe(false);
+    vi.stubGlobal("sessionStorage", {
+      setItem() {
+        throw new Error("Storage blocked");
+      },
+    });
+    expect(setCeremonyRequest(request)).toBe(false);
+  });
+
+  it("restores inline replies from older drafts without invalidating the signature", () => {
+    const request = "Build a marketing website with a contact form.";
+    const { analysis } = applyReply({
+      analysis: analyzeRequest(request),
+      answers: [],
+      reply_text: "The budget is $5000.",
+    });
+    const snapshot = {
+      hash: "previous-signature",
+      createdAt: "2026-12-01",
+      claimKeys: [],
+    };
+    const draft = parseDraftV2({
+      ...createEmptyDraft(),
+      request,
+      snapshot,
+      result: {
+        ...analysis,
+        original_request: evidenceCorpus(analysis),
+        reply_evidence: undefined,
+      },
+    });
+    expect(draft?.result?.original_request).toBe(request);
+    expect(draft?.result?.reply_evidence).toBe(analysis.reply_evidence);
+    expect(draft?.snapshot).toEqual(snapshot);
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });

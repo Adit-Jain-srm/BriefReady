@@ -139,4 +139,31 @@ export const EVAL_CASES: EvalCase[] = [
       enforce_quote_invariant: true,
     },
   },
+  {
+    id: "recovery-quotes-unused-clause",
+    title: "Hybrid proposal attaches a verbatim unused-clause quote rules miss",
+    tags: ["recovery", "hybrid"],
+    request:
+      "Build a portfolio site for a photographer. The homepage must meet WCAG 2.2 AA compliance.",
+    azure_proposal: {
+      candidates: [
+        {
+          title: "WCAG 2.2 AA compliance",
+          category: "constraint",
+          proposed_status: "confirmed",
+          source_quote: "WCAG 2.2 AA compliance",
+          explanation: "Recovered unused accessibility clause via bounded proposal",
+          claim_key: "constraint:wcag-22-aa",
+        },
+      ],
+    },
+    expect: {
+      // Engine may keep accessibility as Unclear until more detail — quote must still bind.
+      must_have_claims: [
+        { claim_key: "constraint:wcag-22-aa", status: "unclear" },
+      ],
+      enforce_quote_invariant: true,
+      max_invented_brief_lines: 0,
+    },
+  },
 ];

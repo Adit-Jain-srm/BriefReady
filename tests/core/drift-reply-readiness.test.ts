@@ -4,6 +4,7 @@ import {
   applyReply,
   chooseConflictSide,
   compareAnalyses,
+  evidenceCorpus,
   scoreReadiness,
 } from "@/core";
 
@@ -109,7 +110,19 @@ describe("reply reconciliation", () => {
       ],
     });
     expect(result.applied[0]?.ok).toBe(true);
-    expect(result.analysis.original_request).toContain("Client Follow-Up");
+    // Original request stays immutable; replies are evidence only.
+    expect(result.analysis.original_request).toBe(analysis.original_request);
+    expect(result.analysis.original_request).not.toContain("Client Follow-Up");
+    expect(result.analysis.reply_evidence).toBeTruthy();
+    const replyReq = result.analysis.requirements.find(
+      (r) => r.provenance === "client_reply" && r.source_quote,
+    );
+    if (replyReq?.source_start != null) {
+      const corpus = evidenceCorpus(result.analysis);
+      expect(
+        corpus.slice(replyReq.source_start, replyReq.source_end ?? undefined),
+      ).toContain(replyReq.source_quote.slice(0, 8));
+    }
     const timelines = result.analysis.requirements.filter(
       (r) => r.category === "timeline" && r.status !== "missing",
     );
@@ -139,5 +152,18 @@ describe("reply reconciliation", () => {
     const c = analysis.conflicts[0]!;
     const next = chooseConflictSide(analysis, c.id, 99);
     expect(next.conflicts.find((x) => x.id === c.id)?.resolution).toBe("open");
+  });
+
+  it("retains verified quotes from successive replies at their corpus offsets", () => {
+    const original = analyzeRequest("Build a website with a contact form.");
+    const first = applyReply({ analysis: original, answers: [], reply_text: "The budget is $5000." });
+    const second = applyReply({ analysis: first.analysis, answers: [], reply_text: "Deliver by March 15." });
+    const corpus = evidenceCorpus(second.analysis);
+    const replies = second.analysis.requirements.filter((row) => row.provenance === "client_reply");
+    expect(second.analysis.original_request).toBe(original.original_request);
+    expect(replies.map((row) => row.category)).toEqual(expect.arrayContaining(["budget", "timeline"]));
+    for (const row of replies) {
+      expect(corpus.slice(row.source_start!, row.source_end!)).toBe(row.source_quote);
+    }
   });
 });

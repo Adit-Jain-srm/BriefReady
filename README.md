@@ -55,6 +55,8 @@ flowchart TD
 
 If Azure is missing, times out, or fails: **rules-only** path still returns a full result.
 
+**Streaming:** the workspace Analyse stage calls `/api/analyze/stream`. A rules-preview ledger is emitted before the LLM returns; JSON `/api/analyze` shares the same pipeline (sync consumer of the stream generator). Optional soft SFX is opt-in in the Analyse UI.
+
 ### Firewall
 
 | Rule | Effect |
@@ -71,7 +73,7 @@ If Azure is missing, times out, or fails: **rules-only** path still returns a fu
 
 | Route | Role |
 |---|---|
-| `/` | Brand landing film → Analyse ceremony |
+| `/` | Interactive sample, workflow tour and request form |
 | `/app?stage=` | Product workspace: Analyse → Resolve → Brief → Protect |
 
 See `PRODUCT.md`, `DESIGN.md`, and `docs/JUDGE_WALKTHROUGH.md`.
@@ -80,7 +82,8 @@ See `PRODUCT.md`, `DESIGN.md`, and `docs/JUDGE_WALKTHROUGH.md`.
 
 | Route | Purpose |
 |---|---|
-| `POST /api/analyze` | Full hybrid analysis (`recover?: boolean`) |
+| `POST /api/analyze` | Full hybrid analysis (`recover?: boolean`) — JSON |
+| `POST /api/analyze/stream` | Same pipeline as SSE (`event: stage|partial|result|error`) — UI uses this for progressive ledger |
 | `POST /api/compare` | Scope drift + impact report |
 | `POST /api/reply` | Quote-verified answer apply + conflict choice |
 | `POST /api/compose` | Safe client clarification message |
@@ -106,12 +109,28 @@ flowchart LR
 src/
   core/       firewall engine + impact · graph · clarify · snapshot
               acceptance · work-pack · compose · export
-  server/     usecases · LlmProposalProvider (Azure + OpenAI-compatible)
-  app/        landing / · workspace /app · API routes
-  components/ workspace stages · landing film
+  server/     use cases, provider adapters, privacy, HTTP and export validation
+  app/        Next.js pages, API routes, theme tokens and surface styles
+  components/ landing experience and four workspace stages
+  lib/        browser storage, SSE client, clipboard, sound and shared stream types
   evals/      labelled adversarial fixtures
 tests/        core · api · usecases · workspace · storage
 ```
+
+| To change | Start here |
+|---|---|
+| Landing sample or scroll tour | [Example ledger](src/components/landing/ExampleLedger.tsx) · [Stage tour](src/components/landing/StageTour.tsx) · [Animated background](src/components/landing/TraceField.tsx) |
+| Action feedback | [Feedback button](src/components/FeedbackButton.tsx) · [Transitions](src/app/styles/actions.css) |
+| Workflow order and stage navigation | [Stage catalog](src/lib/stages.ts) · [Workspace shell](src/components/workspace/WorkspaceShell.tsx) |
+| Draft restoration and state transitions | [Browser storage](src/lib/storage.ts) · [Workspace reducer](src/components/workspace/workspace-state.ts) |
+| Requirement inspection and source highlighting | [Requirement ledger](src/components/workspace/RequirementLedger.tsx) · [Evidence archive](src/components/workspace/EvidenceArchive.tsx) |
+| Request editing and coverage | [Request editor](src/components/workspace/RequestEditor.tsx) · [Gap radar and recovery](src/components/workspace/AnalysisCoverage.tsx) |
+| Client questions and replies | [Resolve stage](src/components/workspace/stages/ResolveStage.tsx) · [Reply reconciliation](src/core/reply/apply.ts) |
+| Brief editing, work packs and signing | [Brief stage](src/components/workspace/stages/BriefStage.tsx) · [Work pack](src/components/workspace/WorkPackPanel.tsx) · [Scope fingerprint](src/components/workspace/ScopeFingerprint.tsx) |
+| Theme, motion and responsive layouts | [Shared tokens](src/app/globals.css) · [Landing](src/app/styles/landing.css) · [Workspace](src/app/styles/workspace.css) |
+| Verification and follow-up evidence | [Analysis pipeline](src/core/pipeline/analyze.ts) · [Evidence corpus](src/core/evidence/corpus.ts) |
+| API input handling and streaming | [Request reader](src/server/http/read-json.ts) · [Streaming use case](src/server/usecases/analyze-stream.ts) |
+| Document downloads | [Export use case](src/server/usecases/export.ts) · [PDF renderer](src/server/export/pdf.ts) · [DOCX renderer](src/server/export/docx.ts) |
 
 ---
 

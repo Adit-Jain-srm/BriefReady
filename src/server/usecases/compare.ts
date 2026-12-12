@@ -4,9 +4,60 @@ import {
   analyzeInputSchema,
   analysisResultSchema,
   type AnalysisResult,
+  type AzureProposal,
 } from "@/core";
 import { compareAnalyses, type DriftReport } from "@/core/drift/compare";
 import { analyzeImpact, type ImpactReport } from "@/core/impact/analyze";
+import { getProposalProvider } from "@/server/providers";
+import { redactPii, restorePiiDeep } from "@/server/privacy/redact";
+
+const COMPARE_PROPOSAL_TIMEOUT_MS = 12_000;
+
+async function analyzeSide(text: string): Promise<AnalysisResult> {
+  const forceRules = process.env.BRIEFREADY_FORCE_RULES === "1";
+  const provider = getProposalProvider();
+  if (forceRules || !provider?.configured) {
+    return analyzeRequest(text, {
+      mode: "rules-only",
+      azureAttempted: false,
+      azureOk: false,
+      azureError: forceRules
+        ? "Rules-only mode forced"
+        : provider
+          ? "Provider not configured"
+          : "No LLM provider",
+      providerId: provider?.kind ?? "none",
+      providerOk: false,
+    });
+  }
+
+  const { text: redacted, map } = redactPii(text);
+  const azureResult = await provider.propose(redacted, {
+    timeoutMs: COMPARE_PROPOSAL_TIMEOUT_MS,
+  });
+
+  if (!azureResult.ok) {
+    return analyzeRequest(text, {
+      mode: "rules-only",
+      azureAttempted: true,
+      azureOk: false,
+      azureError: azureResult.error,
+      providerId: provider.kind,
+      providerOk: false,
+    });
+  }
+
+  const proposal = restorePiiDeep(azureResult.proposal, map) as AzureProposal;
+  return analyzeRequest(text, {
+    azureProposal: proposal,
+    mode: "hybrid",
+    azureAttempted: true,
+    azureOk: true,
+    azureError: null,
+    providerId: provider.kind,
+    providerOk: true,
+  });
+}
 
 const compareInputSchema = z.object({
   baseline: analyzeInputSchema.shape.request,
@@ -79,15 +130,22 @@ export async function runCompare(body: unknown): Promise<CompareUseCaseResult> {
   }
 
   try {
-    const baseline = analyzeRequest(parsed.data.baseline, {
-      mode: "rules-only",
-      azureAttempted: false,
-      azureOk: false,
-    });
-    const revised = analyzeRequest(parsed.data.revised, {
-      mode: "rules-only",
-      azureAttempted: false,
-      azureOk: false,
+    const baselineRun = analyzeSide(parsed.data.baseline);
+    const revisedRun = parsed.data.baseline === parsed.data.revised
+      ? baselineRun
+      : analyzeSide(parsed.data.revised);
+    const sides = await Promise.all([baselineRun, revisedRun]);
+    // A timeout on one side must not turn a provider-only finding into scope drift.
+    const bothHybrid = sides.every((side) => side.meta.mode === "hybrid");
+    const [baseline, revised] = sides.map((side) => {
+      if (bothHybrid || side.meta.mode === "rules-only") return side;
+      return analyzeRequest(side.original_request, {
+        mode: "rules-only",
+        azureAttempted: side.meta.azure_attempted,
+        azureOk: side.meta.azure_ok,
+        providerId: side.meta.provider_id,
+        providerOk: side.meta.provider_ok,
+      });
     });
     const report = compareAnalyses(baseline, revised);
     const impact = analyzeImpact(baseline, revised, report);

@@ -13,6 +13,7 @@ import { buildDependencyGraph } from "@/core/dependencies/graph";
 import { analyzeRequest } from "@/core/pipeline/analyze";
 import { scoreReadiness } from "@/core/readiness/score";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
+import { evidenceCorpus, REPLY_SEPARATOR } from "@/core/evidence/corpus";
 
 const VAGUE_ANSWER =
   /\b(maybe|soon|asap|tbd|not sure|anything|whatever|modern|simple|later)\b/i;
@@ -142,28 +143,23 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
     };
   }
 
-  const combined = [
-    input.analysis.original_request,
-    "",
-    "[Client Follow-Up Reply]",
-    replyBlock,
-  ].join("\n");
+  const replyEvidence = [input.analysis.reply_evidence, replyBlock].filter(Boolean).join("\n");
+  const combined = evidenceCorpus({ ...input.analysis, reply_evidence: replyEvidence });
 
   const reanalysed = analyzeRequest(combined, {
-    mode: input.analysis.meta.mode,
+    mode: "rules-only",
     azureAttempted: false,
     azureOk: false,
     azureError: "Reply path uses rules-only re-analysis",
   });
 
   // Tag newly confirmed items whose quote lives in the reply section as client_reply
-  const replyStart = combined.indexOf("[Client Follow-Up Reply]");
+  const replyStart = input.analysis.original_request.length + REPLY_SEPARATOR.length;
   for (const r of reanalysed.requirements) {
     if (
       r.source_start != null &&
-      replyStart >= 0 &&
       r.source_start >= replyStart &&
-      (r.status === "confirmed" || r.status === "unclear")
+      r.status !== "missing"
     ) {
       r.provenance = "client_reply";
       // Ensure quote still verifies
@@ -179,13 +175,21 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
 
   const readiness_after = scoreReadiness(reanalysed.gaps);
 
+  // Keep the original request immutable — replies are evidence, not a rewrite.
+  // Persist reply_evidence so Evidence pane offsets stay valid for client_reply.
   return {
-    analysis: reanalysed,
+    analysis: {
+      ...reanalysed,
+      original_request: input.analysis.original_request,
+      reply_evidence: replyEvidence,
+    },
     applied,
     readiness_before,
     readiness_after,
   };
 }
+
+export { evidenceCorpus } from "@/core/evidence/corpus";
 
 /** Resolve an open conflict by user choice (not client evidence). */
 export function chooseConflictSide(

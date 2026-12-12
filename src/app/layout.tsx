@@ -1,15 +1,22 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Newsreader } from "next/font/google";
+import { Big_Shoulders, Caveat, IBM_Plex_Mono, Karla } from "next/font/google";
 import "./globals.css";
 
-const newsreader = Newsreader({
-  variable: "--font-newsreader",
+const display = Big_Shoulders({
+  variable: "--font-shoulders",
+  adjustFontFallback: false,
   subsets: ["latin"],
 });
 
-const ibmPlexSans = IBM_Plex_Sans({
-  variable: "--font-ibm-sans",
+const body = Karla({
+  variable: "--font-karla",
+  subsets: ["latin"],
+});
+
+const handwriting = Caveat({
+  variable: "--font-hand",
+  weight: "700",
   subsets: ["latin"],
 });
 
@@ -29,9 +36,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang="en"
-      className={`${newsreader.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full antialiased`}
+      className={`${display.variable} ${body.variable} ${handwriting.variable} ${ibmPlexMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-paper text-ink">{children}</body>
+      <body className="min-h-full flex flex-col bg-paper text-ink">
+        {children}
+      </body>
     </html>
   );
 }

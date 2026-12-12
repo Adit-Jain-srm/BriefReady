@@ -4,6 +4,7 @@ import {
   buildWorkPack,
   type WorkPack,
 } from "@/core";
+import { sanitizeClientAnalysis } from "@/server/security/sanitize-analysis";
 
 const workPackInputSchema = z.object({
   analysis: analysisResultSchema,
@@ -25,6 +26,6 @@ export function runWorkPack(body: unknown): WorkPackUseCaseResult {
 
   return {
     ok: true,
-    workPack: buildWorkPack(parsed.data.analysis),
+    workPack: buildWorkPack(sanitizeClientAnalysis(parsed.data.analysis)),
   };
 }

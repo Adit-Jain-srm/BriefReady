@@ -99,6 +99,22 @@ describe("export use-case", () => {
     expect(outcome.fingerprint).toBe("");
   });
 
+  it("derives export wording from the ledger for selected planning rows", async () => {
+    const criteria = buildAcceptanceCriteria(analysis);
+    const pack = buildWorkPack(analysis);
+    expect(criteria.length).toBeGreaterThan(0);
+    const outcome = await runExport({
+      format: "txt", analysis,
+      acceptance: criteria.map((row) => ({ ...row, status: "confirmed", description: "Unverified extra scope" })),
+      workPack: { tasks: pack.tasks.map((row) => ({ ...row, title: "Unverified extra scope" })) },
+    });
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const text = new TextDecoder().decode(outcome.data);
+    expect(text).toContain(criteria[0]!.description);
+    expect(text).not.toContain("Unverified extra scope");
+  });
+
   it("renders a PDF document", async () => {
     const outcome = await runExport({ format: "pdf", analysis });
 

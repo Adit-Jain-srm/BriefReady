@@ -10,189 +10,40 @@ import {
   useRef,
   type ReactNode,
 } from "react";
-import type { AnalysisResult, Requirement } from "@/lib/engine";
-import type { DriftReport } from "@/core/drift/compare";
-import type { ImpactReport } from "@/core/impact/analyze";
-import type { AcceptanceCriterion } from "@/core/acceptance/build";
-import type { WorkPack } from "@/core/work-pack/build";
+import type { AnalysisResult } from "@/lib/engine";
+import { MIN_REQUEST_CHARS } from "@/lib/engine";
+import type { ApplyReplyResult } from "@/core/reply/apply";
+import {
+  AnalyzeStreamError,
+  analyzeRequestStream,
+} from "@/lib/analyze-stream-client";
+import {
+  sfxAnalyseDone,
+  sfxAnalyseError,
+  sfxConfirm,
+  sfxConflict,
+  sfxStageTick,
+} from "@/lib/sfx";
 import {
   clearDraft,
   createEmptyDraft,
   loadDraft,
   saveDraft,
   takeCeremonyRequest,
-  type ScopeSnapshot,
   type WorkspaceStage,
-  workspaceStageSchema,
 } from "@/lib/storage";
+
 import {
-  sfxAnalyseError,
-  sfxConfirm,
-  sfxConflict,
-} from "@/lib/sfx";
-
-export type ProtectCompareState = {
-  report: DriftReport;
-  baseline: AnalysisResult;
-  revised: AnalysisResult;
-  impact: ImpactReport | null;
-} | null;
-
-export type WorkspaceState = {
-  request: string;
-  result: AnalysisResult | null;
-  stage: WorkspaceStage;
-  protectBaseline: string;
-  protectRevision: string;
-  protectCompare: ProtectCompareState;
-  replyAnswers: Record<string, string>;
-  checklistDone: Record<string, boolean>;
-  snapshot: ScopeSnapshot | null;
-  acceptance: AcceptanceCriterion[];
-  workPack: WorkPack | null;
-  activeReq: Requirement | null;
-  loading: boolean;
-  error: string | null;
-  toast: string | null;
-  copied: string | null;
-  hydrated: boolean;
-};
-
-type Action =
-  | { type: "HYDRATE"; state: Partial<WorkspaceState> }
-  | { type: "SET_REQUEST"; request: string }
-  | { type: "SET_STAGE"; stage: WorkspaceStage }
-  | { type: "SET_LOADING"; loading: boolean }
-  | { type: "SET_ERROR"; error: string | null }
-  | { type: "SET_TOAST"; toast: string | null }
-  | { type: "SET_COPIED"; copied: string | null }
-  | { type: "SET_RESULT"; result: AnalysisResult | null }
-  | { type: "SET_ACTIVE_REQ"; req: Requirement | null }
-  | { type: "SET_PROTECT_BASELINE"; value: string }
-  | { type: "SET_PROTECT_REVISION"; value: string }
-  | { type: "SET_PROTECT_COMPARE"; value: ProtectCompareState }
-  | { type: "SET_REPLY_ANSWER"; questionId: string; answer: string }
-  | { type: "TOGGLE_CHECKLIST"; id: string }
-  | { type: "UPDATE_BRIEF_SECTION"; id: string; body: string }
-  | { type: "SET_SNAPSHOT"; snapshot: ScopeSnapshot | null }
-  | { type: "SET_ACCEPTANCE"; acceptance: AcceptanceCriterion[] }
-  | { type: "SET_WORK_PACK"; workPack: WorkPack | null }
-  | { type: "CLEAR" };
-
-function initialState(): WorkspaceState {
-  return {
-    request: "",
-    result: null,
-    stage: "analyse",
-    protectBaseline: "",
-    protectRevision: "",
-    protectCompare: null,
-    replyAnswers: {},
-    checklistDone: {},
-    snapshot: null,
-    acceptance: [],
-    workPack: null,
-    activeReq: null,
-    loading: false,
-    error: null,
-    toast: null,
-    copied: null,
-    hydrated: false,
-  };
-}
-
-function reducer(state: WorkspaceState, action: Action): WorkspaceState {
-  switch (action.type) {
-    case "HYDRATE":
-      return { ...state, ...action.state, hydrated: true };
-    case "SET_REQUEST":
-      return { ...state, request: action.request };
-    case "SET_STAGE":
-      return { ...state, stage: action.stage };
-    case "SET_LOADING":
-      return { ...state, loading: action.loading };
-    case "SET_ERROR":
-      return { ...state, error: action.error };
-    case "SET_TOAST":
-      return { ...state, toast: action.toast };
-    case "SET_COPIED":
-      return { ...state, copied: action.copied };
-    case "SET_RESULT":
-      return {
-        ...state,
-        result: action.result,
-        activeReq: null,
-        // Invalidate derived artefacts tied to the previous ledger
-        snapshot: null,
-        acceptance: [],
-        workPack: null,
-        protectCompare: null,
-      };
-    case "SET_ACTIVE_REQ":
-      return { ...state, activeReq: action.req };
-    case "SET_PROTECT_BASELINE":
-      return { ...state, protectBaseline: action.value };
-    case "SET_PROTECT_REVISION":
-      return { ...state, protectRevision: action.value };
-    case "SET_PROTECT_COMPARE":
-      return { ...state, protectCompare: action.value };
-    case "SET_REPLY_ANSWER":
-      return {
-        ...state,
-        replyAnswers: {
-          ...state.replyAnswers,
-          [action.questionId]: action.answer,
-        },
-      };
-    case "TOGGLE_CHECKLIST":
-      return {
-        ...state,
-        checklistDone: {
-          ...state.checklistDone,
-          [action.id]: !state.checklistDone[action.id],
-        },
-      };
-    case "UPDATE_BRIEF_SECTION": {
-      if (!state.result) return state;
-      return {
-        ...state,
-        result: {
-          ...state.result,
-          brief: state.result.brief.map((s) =>
-            s.id === action.id
-              ? {
-                  ...s,
-                  body: action.body,
-                  status:
-                    action.body.trim().toLowerCase() === "to be confirmed"
-                      ? "to_be_confirmed"
-                      : s.status,
-                }
-              : s,
-          ),
-        },
-      };
-    }
-    case "SET_SNAPSHOT":
-      return { ...state, snapshot: action.snapshot };
-    case "SET_ACCEPTANCE":
-      return { ...state, acceptance: action.acceptance };
-    case "SET_WORK_PACK":
-      return { ...state, workPack: action.workPack };
-    case "CLEAR":
-      return { ...initialState(), hydrated: true };
-    default:
-      return state;
-  }
-}
+  initialState,
+  reducer,
+  isAnalysisStale,
+  type WorkspaceState,
+  type Action,
+} from "./workspace-state";
 
 type WorkspaceContextValue = {
   state: WorkspaceState;
   dispatch: React.Dispatch<Action>;
-  setStage: (stage: WorkspaceStage) => void;
-  /** Set by WorkspaceShell so stages keep ?stage= in sync. */
-  navigateStage: (stage: WorkspaceStage) => void;
-  registerNavigate: (fn: (stage: WorkspaceStage) => void) => void;
   analyse: (opts?: { recover?: boolean }) => Promise<void>;
   compare: () => Promise<void>;
   submitReplies: () => Promise<void>;
@@ -201,11 +52,6 @@ type WorkspaceContextValue = {
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
-
-export function parseStageParam(raw: string | null): WorkspaceStage {
-  const parsed = workspaceStageSchema.safeParse(raw);
-  return parsed.success ? parsed.data : "analyse";
-}
 
 export function WorkspaceProvider({
   children,
@@ -216,20 +62,7 @@ export function WorkspaceProvider({
 }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
   const hydratedRef = useRef(false);
-  const navigateRef = useRef<(stage: WorkspaceStage) => void>((stage) => {
-    dispatch({ type: "SET_STAGE", stage });
-  });
-
-  const registerNavigate = useCallback(
-    (fn: (stage: WorkspaceStage) => void) => {
-      navigateRef.current = fn;
-    },
-    [],
-  );
-
-  const navigateStage = useCallback((stage: WorkspaceStage) => {
-    navigateRef.current(stage);
-  }, []);
+  const autoAnalyseCeremonyRef = useRef(false);
 
   // localStorage + ceremony restore (external system sync)
   useEffect(() => {
@@ -239,6 +72,7 @@ export function WorkspaceProvider({
     const ceremony = takeCeremonyRequest();
     if (ceremony) {
       // New landing request must not keep a stale ledger/snapshot from a prior draft.
+      autoAnalyseCeremonyRef.current = true;
       dispatch({
         type: "HYDRATE",
         state: {
@@ -253,35 +87,46 @@ export function WorkspaceProvider({
           workPack: null,
           protectCompare: null,
           replyAnswers: {},
-          toast: draft
-            ? "Loaded ceremony request — prior draft ledger cleared."
-            : null,
+          streamStage: null,
+          streamPartial: null,
+          loading: false,
+          error: null,
+          toast: null,
         },
       });
       return;
     }
+    const request = draft?.request ?? "";
+    const result = draft?.result ?? null;
+    const diverged = isAnalysisStale({ request, result });
     dispatch({
       type: "HYDRATE",
       state: {
-        request: draft?.request ?? "",
-        result: draft?.result ?? null,
-        stage: draft?.stage ?? initialStage,
+        request,
+        result,
+        stage: diverged ? "analyse" : (draft?.stage ?? initialStage),
         protectBaseline: draft?.protectBaseline ?? "",
         protectRevision: draft?.protectRevision ?? "",
-        checklistDone: draft?.checklistDone ?? {},
-        replyAnswers: draft?.replyAnswers ?? {},
-        snapshot: draft?.snapshot ?? null,
-        acceptance: (draft?.acceptance as WorkspaceState["acceptance"]) ?? [],
-        workPack: (draft?.workPack as WorkspaceState["workPack"]) ?? null,
+        checklistDone: diverged ? {} : (draft?.checklistDone ?? {}),
+        replyAnswers: diverged ? {} : (draft?.replyAnswers ?? {}),
+        snapshot: diverged ? null : (draft?.snapshot ?? null),
+        acceptance: diverged
+          ? []
+          : ((draft?.acceptance as WorkspaceState["acceptance"]) ?? []),
+        workPack: diverged
+          ? null
+          : ((draft?.workPack as WorkspaceState["workPack"]) ?? null),
+        protectCompare: null,
         toast: (() => {
+          if (diverged) {
+            return "Saved draft request no longer matches the ledger — re-analyse.";
+          }
           if (draft !== null || typeof window === "undefined") return null;
           try {
             const stale =
               window.localStorage.getItem("briefready:draft:v2") != null ||
               window.localStorage.getItem("briefready:draft:v1") != null;
-            return stale
-              ? "Saved draft was invalid and was discarded."
-              : null;
+            return stale ? "Saved draft was invalid and was discarded." : null;
           } catch {
             return null;
           }
@@ -309,7 +154,8 @@ export function WorkspaceProvider({
     if (!result.ok) {
       dispatch({
         type: "SET_TOAST",
-        toast: "Could not save draft in this browser (storage blocked or full).",
+        toast:
+          "Could not save draft in this browser (storage blocked or full).",
       });
     }
   }, [
@@ -326,44 +172,107 @@ export function WorkspaceProvider({
     state.workPack,
   ]);
 
-  const setStage = useCallback((stage: WorkspaceStage) => {
-    dispatch({ type: "SET_STAGE", stage });
+  const operationRef = useRef(0);
+  const analyseAbortRef = useRef<AbortController | null>(null);
+  const lastStageIdRef = useRef<string | null>(null);
+
+  const cancelOperations = useCallback(() => {
+    operationRef.current++;
+    analyseAbortRef.current?.abort();
   }, []);
 
-  const analyse = useCallback(async (opts?: { recover?: boolean }) => {
-    dispatch({ type: "SET_ERROR", error: null });
-    dispatch({ type: "SET_LOADING", loading: true });
-    try {
-      const res = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          request: state.request,
+  useEffect(() => cancelOperations, [cancelOperations]);
+
+  const analyse = useCallback(
+    async (opts?: { recover?: boolean }) => {
+      const gen = ++operationRef.current;
+      analyseAbortRef.current?.abort();
+      const abort = new AbortController();
+      analyseAbortRef.current = abort;
+      lastStageIdRef.current = null;
+
+      dispatch({ type: "SET_ERROR", error: null });
+      dispatch({ type: "CLEAR_STREAM" });
+      dispatch({ type: "SET_LOADING", loading: true });
+      try {
+        const data = await analyzeRequestStream(state.request, {
           recover: opts?.recover === true,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Analysis failed");
-      const analysis = data as AnalysisResult;
-      dispatch({ type: "SET_RESULT", result: analysis });
-      if (!state.protectBaseline.trim()) {
-        dispatch({ type: "SET_PROTECT_BASELINE", value: state.request });
+          signal: abort.signal,
+          onStage: (stage) => {
+            if (gen !== operationRef.current) return;
+            if (lastStageIdRef.current !== stage.id) {
+              lastStageIdRef.current = stage.id;
+              sfxStageTick();
+            }
+            dispatch({ type: "SET_STREAM_STAGE", stage });
+          },
+          onPartial: (partial) => {
+            if (gen !== operationRef.current) return;
+            dispatch({ type: "SET_STREAM_PARTIAL", partial });
+          },
+        });
+        if (gen !== operationRef.current) return;
+        dispatch({ type: "SET_RESULT", result: data });
+        dispatch({ type: "SET_TOAST", toast: null });
+        sfxAnalyseDone();
+        if (data.conflicts.some((conflict) => conflict.resolution === "open")) {
+          sfxConflict();
+        }
+        if (opts?.recover === true) {
+          const unusedAfter = data.coverage?.unused?.length ?? 0;
+          dispatch({
+            type: "SET_TOAST",
+            toast:
+              unusedAfter > 0
+                ? `Recovery finished — ${unusedAfter} clause(s) still unused (engine decides).`
+                : "Recovery finished — unused clauses cleared or confirmed.",
+          });
+        }
+        // Hold stream chrome one frame so the ledger paints over the preview.
+        requestAnimationFrame(() => {
+          if (gen === operationRef.current) {
+            dispatch({ type: "CLEAR_STREAM" });
+          }
+        });
+      } catch (err) {
+        if (gen !== operationRef.current) return;
+        if (
+          (err instanceof DOMException && err.name === "AbortError") ||
+          (err instanceof AnalyzeStreamError && err.status === 499)
+        ) {
+          dispatch({ type: "CLEAR_STREAM" });
+          return;
+        }
+        sfxAnalyseError();
+        dispatch({
+          type: "SET_ERROR",
+          error: err instanceof Error ? err.message : "Analysis failed",
+        });
+        dispatch({ type: "CLEAR_STREAM" });
+      } finally {
+        if (gen === operationRef.current) {
+          dispatch({ type: "SET_LOADING", loading: false });
+        }
       }
-      if (analysis.conflicts.some((conflict) => conflict.resolution === "open")) {
-        sfxConflict();
-      }
-    } catch (err) {
-      dispatch({
-        type: "SET_ERROR",
-        error: err instanceof Error ? err.message : "Analysis failed",
-      });
-      sfxAnalyseError();
-    } finally {
-      dispatch({ type: "SET_LOADING", loading: false });
+    },
+    [state.request],
+  );
+
+  // Ceremony → auto-start streaming analyse once request is hydrated.
+  useEffect(() => {
+    if (!state.hydrated || !autoAnalyseCeremonyRef.current) return;
+    if (state.result || state.loading) return;
+    const len = state.request.trim().length;
+    if (len < MIN_REQUEST_CHARS) {
+      autoAnalyseCeremonyRef.current = false;
+      return;
     }
-  }, [state.request, state.protectBaseline]);
+    autoAnalyseCeremonyRef.current = false;
+    void analyse();
+  }, [state.hydrated, state.request, state.result, state.loading, analyse]);
 
   const compare = useCallback(async () => {
+    const gen = ++operationRef.current;
     dispatch({ type: "SET_ERROR", error: null });
     dispatch({ type: "SET_LOADING", loading: true });
     try {
@@ -376,6 +285,7 @@ export function WorkspaceProvider({
         }),
       });
       const data = await res.json();
+      if (gen !== operationRef.current) return;
       if (!res.ok) throw new Error(data.error ?? "Compare failed");
       dispatch({
         type: "SET_PROTECT_COMPARE",
@@ -390,17 +300,21 @@ export function WorkspaceProvider({
         sfxConflict();
       }
     } catch (err) {
+      if (gen !== operationRef.current) return;
       dispatch({
         type: "SET_ERROR",
         error: err instanceof Error ? err.message : "Compare failed",
       });
     } finally {
-      dispatch({ type: "SET_LOADING", loading: false });
+      if (gen === operationRef.current) {
+        dispatch({ type: "SET_LOADING", loading: false });
+      }
     }
   }, [state.protectBaseline, state.protectRevision]);
 
   const submitReplies = useCallback(async () => {
     if (!state.result) return;
+    const gen = ++operationRef.current;
     dispatch({ type: "SET_ERROR", error: null });
     dispatch({ type: "SET_LOADING", loading: true });
     try {
@@ -413,25 +327,60 @@ export function WorkspaceProvider({
         body: JSON.stringify({ analysis: state.result, answers }),
       });
       const data = await res.json();
+      if (gen !== operationRef.current) return;
       if (!res.ok) throw new Error(data.error ?? "Reply failed");
-      const next = data.result?.analysis ?? data.analysis;
+      const payload = data.result ?? data;
+      const next = payload.analysis ?? data.analysis;
       if (!next) throw new Error("Reply returned no analysis");
-      dispatch({ type: "SET_RESULT", result: next as AnalysisResult });
-      dispatch({ type: "SET_TOAST", toast: "Replies applied where verifiable." });
-      sfxConfirm();
+      const before = payload.readiness_before?.score;
+      const after = payload.readiness_after?.score;
+      const applied: ApplyReplyResult["applied"] = payload.applied ?? [];
+      const okCount = applied.filter((answer) => answer.ok).length;
+      const failCount = applied.length - okCount;
+      if (okCount > 0) {
+        dispatch({ type: "SET_RESULT", result: next });
+        for (const answer of applied.filter((answer) => !answer.ok)) {
+          const question = state.result.questions.find(
+            (q) => q.id === answer.question_id,
+          );
+          const remaining = (next as AnalysisResult).questions.find(
+            (q) =>
+              q.category === question?.category &&
+              q.question === question.question,
+          );
+          if (remaining)
+            dispatch({
+              type: "SET_REPLY_ANSWER",
+              questionId: remaining.id,
+              answer: state.replyAnswers[answer.question_id],
+            });
+        }
+        sfxConfirm();
+      }
+      const delta =
+        typeof before === "number" && typeof after === "number"
+          ? ` Readiness ${before} → ${after}.`
+          : "";
+      dispatch({
+        type: "SET_TOAST",
+        toast: `Replies: ${okCount} applied, ${failCount} rejected.${delta}`,
+      });
     } catch (err) {
+      if (gen !== operationRef.current) return;
       dispatch({
         type: "SET_ERROR",
         error: err instanceof Error ? err.message : "Reply failed",
       });
     } finally {
-      dispatch({ type: "SET_LOADING", loading: false });
+      if (gen === operationRef.current)
+        dispatch({ type: "SET_LOADING", loading: false });
     }
   }, [state.result, state.replyAnswers]);
 
   const chooseConflict = useCallback(
     async (conflictId: string, sideIndex: number) => {
       if (!state.result) return;
+      const gen = ++operationRef.current;
       dispatch({ type: "SET_ERROR", error: null });
       dispatch({ type: "SET_LOADING", loading: true });
       try {
@@ -444,52 +393,46 @@ export function WorkspaceProvider({
           }),
         });
         const data = await res.json();
+        if (gen !== operationRef.current) return;
         if (!res.ok) throw new Error(data.error ?? "Conflict choice failed");
         const next = data.result?.analysis ?? data.analysis;
         if (!next) throw new Error("No analysis returned");
-        dispatch({ type: "SET_RESULT", result: next as AnalysisResult });
+        dispatch({
+          type: "SET_RESULT",
+          result: next as AnalysisResult,
+          preserveReplies: true,
+        });
       } catch (err) {
+        if (gen !== operationRef.current) return;
         dispatch({
           type: "SET_ERROR",
           error: err instanceof Error ? err.message : "Conflict choice failed",
         });
       } finally {
-        dispatch({ type: "SET_LOADING", loading: false });
+        if (gen === operationRef.current)
+          dispatch({ type: "SET_LOADING", loading: false });
       }
     },
     [state.result],
   );
 
   const clearAll = useCallback(() => {
+    cancelOperations();
     clearDraft();
     dispatch({ type: "CLEAR" });
-    navigateRef.current("analyse");
-  }, []);
+  }, [cancelOperations]);
 
   const value = useMemo(
     () => ({
       state,
       dispatch,
-      setStage,
-      navigateStage,
-      registerNavigate,
       analyse,
       compare,
       submitReplies,
       chooseConflict,
       clearAll,
     }),
-    [
-      state,
-      setStage,
-      navigateStage,
-      registerNavigate,
-      analyse,
-      compare,
-      submitReplies,
-      chooseConflict,
-      clearAll,
-    ],
+    [state, analyse, compare, submitReplies, chooseConflict, clearAll],
   );
 
   return (
@@ -501,6 +444,7 @@ export function WorkspaceProvider({
 
 export function useWorkspace(): WorkspaceContextValue {
   const ctx = useContext(WorkspaceContext);
-  if (!ctx) throw new Error("useWorkspace must be used within WorkspaceProvider");
+  if (!ctx)
+    throw new Error("useWorkspace must be used within WorkspaceProvider");
   return ctx;
 }

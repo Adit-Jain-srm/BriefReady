@@ -32,4 +32,6 @@ Significant AI coding assistance was used throughout design and implementation. 
 
 Follow `docs/JUDGE_WALKTHROUGH.md` on the public Vercel URL (`https://briefready-tan.vercel.app`).
 
+The workspace follows Analyse → Resolve → Brief → Protect on `/app?stage=…`. Drafts persist in `briefready:draft:v2`; landing ceremony uses `briefready:ceremony:request`.
+
 Round 2 PDF package: `docs/BriefReady_aditjain2005_round2.pdf` (regenerate with `node scripts/build-round2-pdf.mjs`).

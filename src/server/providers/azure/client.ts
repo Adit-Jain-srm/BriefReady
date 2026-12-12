@@ -21,11 +21,37 @@ function summarizeProviderError(err: unknown): string {
     ].slice(0, 4);
     return `Azure proposal failed validation (${paths.join(", ") || "shape"})`;
   }
-  if (err instanceof Error) return err.message;
-  return String(err);
+  const raw =
+    err instanceof Error
+      ? err.message
+      : typeof err === "string"
+        ? err
+        : "Unknown Azure error";
+  // Judge-facing: no stack frames, secrets, or giant blobs
+  const cleaned = raw
+    .replace(/\r?\n[\s\S]*/g, "")
+    .replace(/sk-[A-Za-z0-9_-]+/g, "[redacted]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/api-key[=:]\s*\S+/gi, "api-key=[redacted]")
+    .slice(0, 160)
+    .trim();
+  if (/fetch failed|ECONNREFUSED|ENOTFOUND|network/i.test(cleaned)) {
+    return "Azure OpenAI network error — falling back to rules-only";
+  }
+  if (/timeout|aborted|AbortError/i.test(cleaned)) {
+    return "Azure OpenAI request timed out";
+  }
+  if (/401|403|Unauthorized|Forbidden/i.test(cleaned)) {
+    return "Azure OpenAI authentication failed — check API key";
+  }
+  if (/429|rate limit/i.test(cleaned)) {
+    return "Azure OpenAI rate limited — try again shortly";
+  }
+  return cleaned || "Azure OpenAI request failed";
 }
 
-export const PROPOSAL_TIMEOUT_MS = 25_000;
+/** Keep under Vercel hobby ~60s when paired with optional quote-repair. */
+export const PROPOSAL_TIMEOUT_MS = 18_000;
 
 export interface AzureConfig {
   /** OpenAI-compatible chat completions URL (.../openai/v1/chat/completions) */

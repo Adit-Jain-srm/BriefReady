@@ -1,8 +1,11 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
+@import "./styles/landing.css";
+@import "./styles/workspace.css";
+@import "./styles/actions.css";
 
 :root {
-  --brand: #5b3d8f;
-  --brand-hover: #493073;
+  --brand: #205b43;
+  --brand-hover: #16422f;
   --confirmed: #1f7a4d;
   --danger: #b42318;
   --radius: 2px;
@@ -20,12 +23,12 @@
 }
 
 [data-theme="landing"] {
-  --ink: #f2ebe0;
-  --muted: #a89f90;
-  --line: #2a2620;
-  --surface: #1a1714;
-  --confirmed: #72c58b;
-  --background: #12100e;
+  --ink: #f5f4e9;
+  --muted: #bcc4bb;
+  --line: #425046;
+  --surface: #1a241f;
+  --confirmed: #c5fa67;
+  --background: #0b110f;
   --foreground: var(--ink);
 }
 
@@ -41,25 +44,20 @@
   --color-brand-hover: var(--brand-hover);
   --color-confirmed: var(--confirmed);
   --color-danger: var(--danger);
-  --font-sans: var(--font-ibm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-karla), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-ibm-mono), ui-monospace, monospace;
-  --font-display: var(--font-newsreader), ui-serif, Georgia, serif;
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .glass-approx {
-    backdrop-filter: none !important;
-  }
+  --font-display: var(--font-shoulders), Impact, sans-serif;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: var(--font-ibm-sans), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-karla), ui-sans-serif, system-ui, sans-serif;
 }
 
 .font-display {
-  font-family: var(--font-newsreader), ui-serif, Georgia, serif;
+  font-family: var(--font-shoulders), Impact, sans-serif;
+  font-weight: 770;
 }
 
 ::selection {
@@ -70,41 +68,4 @@ body {
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
-}
-
-.mark-evidence {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
-  box-decoration-break: clone;
-}
-
-.landing-grain::before {
-  position: absolute;
-  inset: 0;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.48'/%3E%3C/svg%3E");
-  content: "";
-  opacity: 0.08;
-  pointer-events: none;
-  mix-blend-mode: soft-light;
-}
-
-@keyframes workspace-stage-enter {
-  from {
-    opacity: 0.72;
-    transform: translateY(2px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.workspace-stage-enter {
-  animation: workspace-stage-enter 180ms ease-out both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .workspace-stage-enter {
-    animation: none;
-  }
 }

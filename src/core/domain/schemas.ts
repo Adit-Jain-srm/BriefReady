@@ -226,6 +226,7 @@ export const analysisClarificationPlanSchema = z.object({
 
 export const analysisResultSchema = z.object({
   original_request: z.string(),
+  reply_evidence: z.string().optional(),
   requirements: z.array(requirementSchema),
   conflicts: z.array(conflictSchema),
   ambiguities: z.array(ambiguityHitSchema),

@@ -1,80 +1,99 @@
 "use client";
 
-import { Suspense, useCallback, useEffect, useMemo } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Trash } from "@phosphor-icons/react";
+import { focusWorkspace } from "./focus";
+
+import { Suspense, useCallback, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { WORKSPACE_STAGES } from "@/lib/stages";
+import { ArrowRight, Trash } from "@phosphor-icons/react";
 import { SfxMuteToggle } from "@/components/SfxMuteToggle";
+import { Brand } from "@/components/Brand";
 import type { WorkspaceStage } from "@/lib/storage";
-import { EvidencePane } from "./EvidencePane";
+import { EvidenceArchive } from "./EvidenceArchive";
 import { StageRail } from "./StageRail";
-import {
-  WorkspaceProvider,
-  parseStageParam,
-  useWorkspace,
-} from "./WorkspaceStore";
+import { WorkspaceProvider, useWorkspace } from "./WorkspaceStore";
+import { parseStageParam, isAnalysisStale } from "./workspace-state";
 import { AnalyseStage } from "./stages/AnalyseStage";
 import { ProtectStage } from "./stages/ProtectStage";
 import { ResolveStage } from "./stages/ResolveStage";
 import { BriefStage } from "./stages/BriefStage";
 
 function WorkspaceInner() {
-  const router = useRouter();
-  const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { state, dispatch, setStage, registerNavigate, clearAll } =
-    useWorkspace();
-
-  const stageFromUrl = parseStageParam(searchParams.get("stage"));
+  const { state, dispatch, clearAll } = useWorkspace();
+  const stageParam = searchParams.get("stage");
+  const canReview = state.result !== null && !isAnalysisStale(state);
+  const stageIndex = WORKSPACE_STAGES.findIndex(
+    (stage) => stage.id === state.stage,
+  );
+  const next = WORKSPACE_STAGES[stageIndex + 1];
+  const previousStage = useRef(state.stage);
 
   const navigateStage = useCallback(
     (stage: WorkspaceStage) => {
-      setStage(stage);
-      const params = new URLSearchParams(searchParams.toString());
-      params.set("stage", stage);
-      router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("stage") !== stage) {
+        url.searchParams.set("stage", stage);
+        window.history.pushState(null, "", url);
+      }
+      dispatch({ type: "SET_STAGE", stage });
     },
-    [pathname, router, searchParams, setStage],
+    [dispatch],
   );
 
   useEffect(() => {
-    registerNavigate(navigateStage);
-  }, [registerNavigate, navigateStage]);
+    if (!state.hydrated) return;
+    const url = new URL(window.location.href);
+    // Next schedules search-param notifications. Use the latest URL after a rapid click.
+    const explicitStage = url.searchParams.get("stage");
+    const requested = explicitStage
+      ? parseStageParam(explicitStage)
+      : state.stage;
+    const stage = canReview ? requested : "analyse";
+    if (explicitStage !== stage) {
+      url.searchParams.set("stage", stage);
+      window.history.replaceState(null, "", url);
+    }
+    if (state.stage !== stage) dispatch({ type: "SET_STAGE", stage });
+  }, [stageParam, state.hydrated, canReview, state.stage, dispatch]);
 
   useEffect(() => {
-    if (!state.hydrated) return;
-    if (state.stage !== stageFromUrl) {
-      setStage(stageFromUrl);
-    }
-    // Only sync FROM url when search changes
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional url→store sync
-  }, [stageFromUrl, state.hydrated]);
-
-  const highlight = useMemo(() => {
-    const req = state.activeReq;
-    if (!req || req.source_start == null || req.source_end == null) return null;
-    return { start: req.source_start, end: req.source_end };
-  }, [state.activeReq]);
-
-  const evidenceText =
-    state.result?.original_request ?? state.request ?? "";
+    if (previousStage.current === state.stage) return;
+    previousStage.current = state.stage;
+    focusWorkspace();
+  }, [state.stage]);
 
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-4 px-4 py-5 md:px-6">
-          <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-muted">
-              BriefReady · case file
-            </p>
-            <h1 className="mt-1 font-sans text-xl font-semibold leading-tight tracking-[-0.025em] md:text-2xl">
-              From vague requests to verified expectations
+        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-4 py-2 md:px-6 md:py-3">
+          <div className="flex items-center gap-4">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center hover:underline"
+            >
+              <Brand />
+            </Link>
+            <h1 className="sr-only sm:not-sr-only sm:border-l sm:border-line sm:pl-4 sm:text-sm sm:text-muted">
+              Project workspace
             </h1>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 whitespace-nowrap sm:gap-3">
             <SfxMuteToggle />
             <button
               type="button"
-              onClick={clearAll}
+              onClick={() => {
+                if (
+                  typeof window !== "undefined" &&
+                  !window.confirm(
+                    "Clear the workspace? Request, ledger, and drafts will be discarded.",
+                  )
+                ) {
+                  return;
+                }
+                clearAll();
+              }}
               className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 py-2 text-sm text-muted transition hover:border-ink hover:text-ink active:scale-[0.98]"
             >
               <Trash size={16} />
@@ -89,7 +108,7 @@ function WorkspaceInner() {
       {state.toast && (
         <div className="border-b border-line bg-surface">
           <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-3 px-4 py-2 text-sm md:px-6">
-            <p>{state.toast}</p>
+            <p role="status">{state.toast}</p>
             <button
               type="button"
               className="text-muted underline"
@@ -101,34 +120,36 @@ function WorkspaceInner() {
         </div>
       )}
 
-      <main className="mx-auto grid w-full max-w-[1400px] flex-1 gap-6 px-4 py-6 md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
-        <div key={state.stage} className="workspace-stage-enter min-w-0">
-          {state.stage === "analyse" && <AnalyseStage />}
-          {state.stage === "protect" && <ProtectStage />}
-          {state.stage === "resolve" && <ResolveStage />}
-          {state.stage === "brief" && <BriefStage />}
+      <main
+        id="workspace-content"
+        data-frequent={state.stageChanges >= 3}
+        tabIndex={-1}
+        aria-label={WORKSPACE_STAGES[stageIndex].label}
+        className="mx-auto grid w-full max-w-[1400px] flex-1 grid-cols-1 gap-6 px-4 py-5 focus:outline-none md:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,24rem)]"
+      >
+        <div className="min-w-0">
+          <div key={state.stage} className="workspace-stage-enter min-w-0">
+            {state.stage === "analyse" && (
+              <AnalyseStage onResolve={() => navigateStage("resolve")} />
+            )}
+            {state.stage === "protect" && <ProtectStage />}
+            {state.stage === "resolve" && <ResolveStage />}
+            {state.stage === "brief" && <BriefStage />}
+            {canReview && next && (
+              <div className="mt-6 flex justify-end border-t border-line pt-4">
+                <button
+                  type="button"
+                  onClick={() => navigateStage(next.id)}
+                  className="inline-flex min-h-11 items-center gap-3 bg-ink px-4 text-sm text-paper hover:opacity-90"
+                >
+                  Continue to {next.label} <ArrowRight aria-hidden size={16} />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        <aside className="flex flex-col gap-2 lg:sticky lg:top-4 lg:self-start lg:border-l lg:border-line lg:pl-5">
-          <h2 className="font-mono text-[11px] font-medium tracking-[0.12em] text-ink">
-            Evidence archive
-          </h2>
-          <p className="font-mono text-[11px] leading-relaxed text-muted">
-            Immutable record of the original request and captured replies.
-          </p>
-          {evidenceText.trim() ? (
-            <EvidencePane text={evidenceText} highlight={highlight} />
-          ) : (
-            <div className="border border-dashed border-line p-4 text-sm text-muted">
-              Request text appears here after capture.
-            </div>
-          )}
-          {state.activeReq && (
-            <p className="text-xs text-muted">
-              Highlighting “{state.activeReq.title}”
-            </p>
-          )}
-        </aside>
+        <EvidenceArchive />
       </main>
 
       <footer className="mt-auto border-t border-line">
