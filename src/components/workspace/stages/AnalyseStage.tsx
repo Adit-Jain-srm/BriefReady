@@ -1,8 +1,10 @@
 "use client";
 
+import { assembleEvidence } from "@/core/evidence/sources";
 import type { Requirement } from "@/lib/engine";
 import { cn } from "@/lib/utils";
 import { AnalyseProgress } from "../AnalyseProgress";
+import { CommercialRadar } from "../CommercialRadar";
 import { AnalysisCoverage } from "../AnalysisCoverage";
 import { RequestEditor } from "../RequestEditor";
 import { RequirementLedger } from "../RequirementLedger";
@@ -10,7 +12,11 @@ import { statusToneClass } from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
 import { isAnalysisStale } from "../workspace-state";
 
-export function AnalyseStage({ onResolve }: { onResolve: () => void }) {
+export function AnalyseStage({
+  onResolve,
+}: {
+  onResolve: (id?: string) => void;
+}) {
   const { state, dispatch } = useWorkspace();
   const { result, loading, error, streamStage, streamPartial } = state;
   const stale = isAnalysisStale(state);
@@ -31,7 +37,13 @@ export function AnalyseStage({ onResolve }: { onResolve: () => void }) {
       {result ? (
         <details className="border-b border-line pb-2" open={stale}>
           <summary className="py-2 text-sm font-medium text-brand">
-            Edit request · {state.request.trim().length.toLocaleString()}{" "}
+            Edit request ·{" "}
+            {state.sources.length > 0 &&
+              `${state.sources.length} file${state.sources.length === 1 ? "" : "s"} · `}
+            {assembleEvidence(
+              state.request,
+              state.sources,
+            ).text.length.toLocaleString()}{" "}
             characters
           </summary>
           <div className="py-3">
@@ -75,7 +87,7 @@ export function AnalyseStage({ onResolve }: { onResolve: () => void }) {
             {(conflicts > 0 || priority > 0) && (
               <button
                 type="button"
-                onClick={onResolve}
+                onClick={() => onResolve()}
                 className={cn(
                   "min-h-11 text-left text-sm underline underline-offset-4",
                   conflicts ? "text-danger" : "text-brand",
@@ -137,6 +149,7 @@ export function AnalyseStage({ onResolve }: { onResolve: () => void }) {
               </details>
             )}
           </div>
+          <CommercialRadar report={result.commercial} onResolve={onResolve} />
           <RequirementLedger
             requirements={result.requirements}
             inspect={inspect}

@@ -28,9 +28,10 @@ export function runCompose(body: unknown): ComposeUseCaseResult {
     parsed.data.question_ids ??
     parsed.data.analysis.questions.map((question) => question.id);
 
-  const knownIds = new Set(
-    parsed.data.analysis.questions.map((question) => question.id),
-  );
+  const knownIds = new Set([
+    ...parsed.data.analysis.questions.map((question) => question.id),
+    ...parsed.data.analysis.commercial.items.map((item) => item.question_id),
+  ]);
   const unknown = questionIds.find((id) => !knownIds.has(id));
   if (unknown) {
     return {

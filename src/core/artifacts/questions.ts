@@ -16,7 +16,10 @@ const DEFAULT_QUESTIONS: Partial<
   ]),
 );
 
-function openIds(requirements: Requirement[], conflicts: Conflict[]): Set<string> {
+function openIds(
+  requirements: Requirement[],
+  conflicts: Conflict[],
+): Set<string> {
   const ids = new Set<string>();
   for (const r of requirements) {
     if (r.status === "unclear" || r.status === "missing") ids.add(r.id);
@@ -72,7 +75,13 @@ export function buildQuestions(
 
   for (const c of conflicts) {
     if (c.resolution !== "open") continue;
-    const labels = c.sides.map((s) => `"${s.title}"`).join(" vs ");
+    const mixed = c.sides.some((s) => s.polarity === "exclude");
+    const labels = c.sides
+      .map(
+        (s) =>
+          `"${mixed ? (s.polarity === "exclude" ? "Exclude " : "Include ") : ""}${s.title}"`,
+      )
+      .join(" vs ");
     add({
       id: `q-${out.length + 1}`,
       priority: 1,
@@ -103,9 +112,13 @@ export function buildQuestions(
   };
 
   const askedCategories = new Set<RequirementCategory>();
+  const disputed = new Set(
+    conflicts.flatMap((c) => c.sides.map((side) => side.requirement_id)),
+  );
 
   for (const r of requirements) {
     if (r.status !== "unclear" && r.status !== "missing") continue;
+    if (disputed.has(r.id)) continue;
     // Skip Azure/rules restatements already covered by a Confirmed peer.
     if (r.status === "unclear" && coveredByConfirmed(r)) continue;
     // One template clarifying question per feature/deliverable category.
@@ -121,7 +134,7 @@ export function buildQuestions(
     const question =
       r.status === "unclear" && r.source_quote
         ? `Regarding "${r.source_quote}": ${template?.q ?? "What exactly is required?"}`
-        : template?.q ?? `Please clarify: ${r.title}`;
+        : (template?.q ?? `Please clarify: ${r.title}`);
 
     add({
       id: `q-${out.length + 1}`,
@@ -171,9 +184,7 @@ export function buildQuestions(
 
       const related = requirements
         .filter(
-          (r) =>
-            unresolvedIds.has(r.id) &&
-            (cat ? r.category === cat : true),
+          (r) => unresolvedIds.has(r.id) && (cat ? r.category === cat : true),
         )
         .map((r) => r.id)
         .slice(0, 5);

@@ -1,8 +1,6 @@
 import { z } from "zod";
-import {
-  analysisResultSchema,
-  analyzeInputSchema,
-} from "@/core/domain/schemas";
+import { analysisResultSchema, intakeSchema } from "@/core/domain/schemas";
+import { documentsSchema, type EvidenceFile } from "@/core/evidence/sources";
 import { restoreReplyEvidence } from "@/core/evidence/corpus";
 
 export const DRAFT_KEY_V1 = "briefready:draft:v1";
@@ -49,6 +47,7 @@ const draftWorkPackSchema = z.object({
 
 export const draftV2Schema = z.object({
   version: z.literal(2),
+  sources: documentsSchema.default([]),
   request: z.string(),
   result: analysisResultSchema.nullable(),
   stage: workspaceStageSchema,
@@ -98,7 +97,7 @@ export function parseDraftV2(raw: unknown): DraftV2 | null {
   const parsed = draftV2Schema.safeParse(raw);
   if (!parsed.success) return null;
   const draft = parsed.data;
-  if (draft.result)
+  if (draft.result && !draft.result.source_pages)
     draft.result = restoreReplyEvidence(draft.request, draft.result);
   return draft;
 }
@@ -186,23 +185,42 @@ export function createEmptyDraft(): DraftV2 {
 }
 
 export function takeCeremonyRequest(): string | null {
+  return takeCeremonyIntake()?.request ?? null;
+}
+
+const FILE_HANDOFF = "briefready:intake:v1:";
+
+export function takeCeremonyIntake() {
   if (typeof window === "undefined") return null;
   try {
     const value = sessionStorage.getItem(CEREMONY_REQUEST_KEY);
     sessionStorage.removeItem(CEREMONY_REQUEST_KEY);
-    const input = analyzeInputSchema.safeParse({ request: value });
-    return input.success ? input.data.request : null;
+    if (!value) return null;
+    const input = intakeSchema.safeParse(
+      value.startsWith(FILE_HANDOFF)
+        ? JSON.parse(value.slice(FILE_HANDOFF.length))
+        : { request: value },
+    );
+    return input.success ? input.data : null;
   } catch {
     return null;
   }
 }
 
-export function setCeremonyRequest(request: string): boolean {
+export function setCeremonyRequest(
+  request: string,
+  sources: EvidenceFile[] = [],
+): boolean {
   if (typeof window === "undefined") return false;
   try {
-    const input = analyzeInputSchema.safeParse({ request });
+    const input = intakeSchema.safeParse({ request, sources });
     if (!input.success) return false;
-    sessionStorage.setItem(CEREMONY_REQUEST_KEY, input.data.request);
+    sessionStorage.setItem(
+      CEREMONY_REQUEST_KEY,
+      sources.length || request.trim().startsWith(FILE_HANDOFF)
+        ? FILE_HANDOFF + JSON.stringify(input.data)
+        : input.data.request,
+    );
     return true;
   } catch {
     return false;

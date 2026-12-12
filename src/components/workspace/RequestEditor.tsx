@@ -1,4 +1,6 @@
 import { CircleNotch, WarningCircle } from "@phosphor-icons/react";
+import { SourceIntake } from "@/components/SourceIntake";
+import { assembleEvidence, MAX_EVIDENCE_CHARS } from "@/core/evidence/sources";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/core/domain/schemas";
 import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
 import { cn } from "@/lib/utils";
@@ -8,9 +10,12 @@ import { isAnalysisStale } from "./workspace-state";
 export function RequestEditor() {
   const { state, dispatch, analyse } = useWorkspace();
   const { request, loading, streamStage } = state;
-  const len = request.trim().length;
-  const tooShort = len > 0 && len < MIN_REQUEST_CHARS;
-  const tooLong = len > MAX_REQUEST_CHARS;
+  const { sources, importing } = state;
+  const len = assembleEvidence(request, sources).text.length;
+  const max = sources.length ? MAX_EVIDENCE_CHARS : MAX_REQUEST_CHARS;
+  const tooShort = !sources.length && len < MIN_REQUEST_CHARS;
+  const tooLong = len > max || request.trim().length > MAX_REQUEST_CHARS;
+  const disabled = loading || importing || tooShort || tooLong;
   const analysisStale = isAnalysisStale(state);
 
   return (
@@ -19,8 +24,8 @@ export function RequestEditor() {
         <div>
           <h2 className="font-display text-3xl">Capture request</h2>
           <p className="text-sm text-muted">
-            Paste the client’s email or chat to see what’s confirmed and what
-            needs a follow-up.
+            Paste a message or add documents and screenshots in chronological
+            order.
           </p>
         </div>
         <div className="flex gap-2">
@@ -56,13 +61,13 @@ export function RequestEditor() {
         onKeyDown={(e) => {
           if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
             e.preventDefault();
-            if (!loading && len >= MIN_REQUEST_CHARS && !tooLong) {
+            if (!disabled) {
               void analyse();
             }
           }
         }}
         placeholder="Paste the client email or chat request…"
-        rows={8}
+        rows={5}
         className="w-full resize-y border border-line bg-surface p-4 text-base leading-relaxed outline-none placeholder:text-muted/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         aria-label="Project request"
         aria-describedby="analyse-request-hint"
@@ -70,6 +75,15 @@ export function RequestEditor() {
       <p id="analyse-request-hint" className="text-xs text-muted">
         Press Ctrl or ⌘ + Enter to analyse.
       </p>
+      <SourceIntake
+        files={sources}
+        hasText={!!request.trim()}
+        onChange={(value) => dispatch({ type: "SET_SOURCES", sources: value })}
+        disabled={loading}
+        setBusy={(value) =>
+          dispatch({ type: "SET_IMPORTING", importing: value })
+        }
+      />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
@@ -79,20 +93,24 @@ export function RequestEditor() {
               (tooShort || tooLong) && "text-ink",
             )}
           >
-            {len.toLocaleString()} / {MAX_REQUEST_CHARS.toLocaleString()} chars
-            {tooShort ? ` · min ${MIN_REQUEST_CHARS}` : ""}
+            {len.toLocaleString()} / {max.toLocaleString()} chars
+            {tooShort && len ? ` · min ${MIN_REQUEST_CHARS}` : ""}
+            {tooLong &&
+              (request.trim().length > MAX_REQUEST_CHARS
+                ? " · Shorten the pasted text to 20,000 characters."
+                : " · Remove a file to fit the limit.")}
           </p>
         </div>
         <button
           type="button"
-          disabled={loading || len < MIN_REQUEST_CHARS || tooLong}
+          disabled={disabled}
           title={
             loading
               ? (streamStage?.label ?? "Analysing…")
               : tooShort
                 ? `Enter at least ${MIN_REQUEST_CHARS} characters`
                 : tooLong
-                  ? `Request exceeds ${MAX_REQUEST_CHARS.toLocaleString()} characters`
+                  ? `Request exceeds ${max.toLocaleString()} characters`
                   : "Run streaming analyse"
           }
           onClick={() => void analyse()}

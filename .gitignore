@@ -16,6 +16,9 @@ __pycache__/
 /test-results
 /blob-report
 
+# Generated document/OCR workers
+/public/intake/
+
 # next.js
 /.next/
 /out/

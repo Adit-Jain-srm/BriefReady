@@ -44,7 +44,7 @@ function indexByClaim(reqs: Requirement[]): Map<string, Requirement> {
       // skip synthetic missing rows for drift of stated claims
       continue;
     }
-    if (r.category === "ambiguity") continue;
+    if (r.category === "ambiguity" || r.status === "superseded") continue;
     map.set(r.claim_key, r);
   }
   return map;

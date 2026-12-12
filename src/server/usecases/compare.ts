@@ -8,6 +8,7 @@ import {
 } from "@/core";
 import { compareAnalyses, type DriftReport } from "@/core/drift/compare";
 import { analyzeImpact, type ImpactReport } from "@/core/impact/analyze";
+import { sanitizeClientAnalysis } from "@/server/security/sanitize-analysis";
 import { getProposalProvider } from "@/server/providers";
 import { redactPii, restorePiiDeep } from "@/server/privacy/redact";
 
@@ -60,7 +61,12 @@ async function analyzeSide(text: string): Promise<AnalysisResult> {
 }
 
 const compareInputSchema = z.object({
-  baseline: analyzeInputSchema.shape.request,
+  baseline: z.union([
+    analyzeInputSchema.shape.request,
+    analysisResultSchema.refine((result) =>
+      Boolean(result.source_pages?.length),
+    ),
+  ]),
   revised: analyzeInputSchema.shape.request,
 });
 
@@ -130,16 +136,26 @@ export async function runCompare(body: unknown): Promise<CompareUseCaseResult> {
   }
 
   try {
-    const baselineRun = analyzeSide(parsed.data.baseline);
-    const revisedRun = parsed.data.baseline === parsed.data.revised
-      ? baselineRun
-      : analyzeSide(parsed.data.revised);
+    // A file-backed baseline already carries the chronology, confirmed
+    // client decisions and OCR confidence that a flat paste would discard.
+    const input = parsed.data.baseline;
+    const baselineRun =
+      typeof input === "string"
+        ? analyzeSide(input)
+        : sanitizeClientAnalysis(input);
+    const original = typeof input === "string" ? input : input.original_request;
+    const revisedRun =
+      original === parsed.data.revised
+        ? baselineRun
+        : analyzeSide(parsed.data.revised);
     const sides = await Promise.all([baselineRun, revisedRun]);
     // A timeout on one side must not turn a provider-only finding into scope drift.
     const bothHybrid = sides.every((side) => side.meta.mode === "hybrid");
     const [baseline, revised] = sides.map((side) => {
-      if (bothHybrid || side.meta.mode === "rules-only") return side;
+      if (bothHybrid || side.meta.mode === "rules-only" || side.reply_evidence)
+        return side;
       return analyzeRequest(side.original_request, {
+        sourcePages: side.source_pages,
         mode: "rules-only",
         azureAttempted: side.meta.azure_attempted,
         azureOk: side.meta.azure_ok,

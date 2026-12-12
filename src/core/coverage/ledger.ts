@@ -1,25 +1,10 @@
 /**
- * Source coverage ledger — surfaces meaningful client clauses not consumed
- * by any verified requirement quote so nothing is silently dropped.
+ * Surface meaningful clauses with no linked requirement or commercial evidence.
  */
 
-import type { Requirement } from "@/core/domain";
-
-export interface CoverageSpan {
-  start: number;
-  end: number;
-  text: string;
-  covered: boolean;
-  related_requirement_ids: string[];
-}
-
-export interface CoverageReport {
-  spans: CoverageSpan[];
-  covered_chars: number;
-  total_meaningful_chars: number;
-  coverage_ratio: number;
-  unused: CoverageSpan[];
-}
+import type { CommercialReport } from "@/core/commercial/evaluate";
+import type { CoverageReport, CoverageSpan, Requirement } from "@/core/domain";
+export type { CoverageReport, CoverageSpan } from "@/core/domain";
 
 const FILLER =
   /^(please|thanks|thank you|hi|hello|hey|regards|best|cheers|ok|okay)\.?$/i;
@@ -68,6 +53,7 @@ function overlaps(
 export function buildCoverageLedger(
   source: string,
   requirements: Requirement[],
+  commercial?: CommercialReport,
 ): CoverageReport {
   const clauses = segmentMeaningfulClauses(source);
   const evidence = requirements.filter(
@@ -83,13 +69,30 @@ export function buildCoverageLedger(
       (r) =>
         r.source_start != null &&
         r.source_end != null &&
-        overlaps(c.start, c.end, r.source_start, r.source_end),
+        (overlaps(c.start, c.end, r.source_start, r.source_end) ||
+          r.evidence_spans?.some((span) =>
+            overlaps(c.start, c.end, span.start, span.end),
+          )),
     );
+    // Count quoted commercial clauses as reviewed without adding them to
+    // the scope ledger or sending them for another model extraction.
+    const terms =
+      commercial?.items
+        .filter((term) =>
+          term.evidence.some(
+            (hit) =>
+              hit.start != null &&
+              hit.end != null &&
+              overlaps(c.start, c.end, hit.start, hit.end),
+          ),
+        )
+        .map((term) => term.id) ?? [];
     return {
       start: c.start,
       end: c.end,
       text: c.text,
-      covered: related.length > 0,
+      covered: related.length > 0 || terms.length > 0,
+      ...(terms.length ? { related_term_ids: terms } : {}),
       related_requirement_ids: related.map((r) => r.id),
     };
   });

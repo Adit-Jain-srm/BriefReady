@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { commercialAppendix } from "@/core/commercial/summary";
+import { evidenceAppendix } from "@/core/evidence/citations";
 import {
   analysisResultSchema,
   briefToPlainText,
@@ -163,12 +165,16 @@ export async function runExport(body: unknown): Promise<ExportUseCaseResult> {
         acceptance,
         workPack,
       );
+      const appendix =
+        commercialAppendix(analysis.commercial) + evidenceAppendix(analysis);
       const fingerprintLine = fingerprint
         ? `\n\nScope fingerprint: ${fingerprint}\n`
         : "\n";
       return {
         ok: true,
-        data: new TextEncoder().encode(`${plainText}${fingerprintLine}`),
+        data: new TextEncoder().encode(
+          `${plainText}${appendix}${fingerprintLine}`,
+        ),
         contentType: CONTENT_TYPES.txt,
         filename: "briefready-brief.txt",
         fingerprint: fingerprint ?? "",

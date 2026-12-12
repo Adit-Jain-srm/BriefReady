@@ -28,7 +28,7 @@ function isSingleValuedFamily(family: string): boolean {
   return family === "timeline" || family === "budget" || family === "pages";
 }
 
-function normalizeBudgetAmount(text: string): string | null {
+export function normalizeBudgetAmount(text: string): string | null {
   const match =
     /\$?\s*([\d,]+(?:\.\d+)?)\s*(k\b)?/i.exec(text) ??
     /\b([\d,]+(?:\.\d+)?)\s*(?:usd|dollars|inr|rupees)\b/i.exec(text);
@@ -36,7 +36,14 @@ function normalizeBudgetAmount(text: string): string | null {
   let value = Number.parseFloat(match[1]!.replace(/,/g, ""));
   if (!Number.isFinite(value)) return null;
   if (match[2]) value *= 1000;
-  return String(value);
+  const currency = /\bINR|rupees|₹/i.test(text)
+    ? "INR"
+    : /\bEUR|€/i.test(text)
+      ? "EUR"
+      : /\bGBP|£/i.test(text)
+        ? "GBP"
+        : "USD";
+  return currency + value;
 }
 
 function singleValuedConflict(
@@ -83,7 +90,7 @@ export function buildConflictLedger(requirements: Requirement[]): Conflict[] {
   const byFamily = new Map<string, Requirement[]>();
 
   for (const r of requirements) {
-    if (r.status === "missing") continue;
+    if (r.status === "missing" || r.status === "superseded") continue;
     if (!r.source_quote && r.status !== "excluded") continue;
     const family = conflictFamily(r.claim_key);
     const list = byFamily.get(family) ?? [];
@@ -140,7 +147,9 @@ export function buildConflictLedger(requirements: Requirement[]): Conflict[] {
 }
 
 /** Categories blocked from confirmed brief bodies while a conflict is open. */
-export function openConflictCategories(conflicts: Conflict[]): Set<RequirementCategory> {
+export function openConflictCategories(
+  conflicts: Conflict[],
+): Set<RequirementCategory> {
   const set = new Set<RequirementCategory>();
   for (const c of conflicts) {
     if (c.resolution === "open") set.add(c.category);

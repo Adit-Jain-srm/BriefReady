@@ -15,7 +15,13 @@ import {
   subscribeSfxEnabled,
 } from "@/lib/sfx";
 import { setCeremonyRequest } from "@/lib/storage";
-import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/core/domain/schemas";
+import { intakeSchema, MAX_REQUEST_CHARS } from "@/core/domain/schemas";
+import {
+  assembleEvidence,
+  MAX_EVIDENCE_CHARS,
+  type EvidenceFile,
+} from "@/core/evidence/sources";
+import { SourceIntake } from "@/components/SourceIntake";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
@@ -40,6 +46,9 @@ export function LandingFilm() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const leaveTimerRef = useRef<number | null>(null);
   const [request, setRequest] = useState("");
+  const [sources, setSources] = useState<EvidenceFile[]>([]);
+  const [busy, setBusy] = useState(false);
+  const count = assembleEvidence(request, sources).text.length;
   const [committing, setCommitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const reducedMotion = useSyncExternalStore(
@@ -84,21 +93,13 @@ export function LandingFilm() {
   };
 
   const startAnalysis = () => {
-    if (committing) return;
-
-    const trimmed = request.trim();
-    if (trimmed.length < MIN_REQUEST_CHARS) {
-      setError(`Enter at least ${MIN_REQUEST_CHARS} characters.`);
+    if (committing || busy) return;
+    const input = intakeSchema.safeParse({ request, sources });
+    if (!input.success) {
+      setError(input.error.issues[0].message);
       return;
     }
-    if (trimmed.length > MAX_REQUEST_CHARS) {
-      setError(
-        `Shorten your request to ${MAX_REQUEST_CHARS.toLocaleString()} characters or fewer.`,
-      );
-      return;
-    }
-
-    if (!setCeremonyRequest(trimmed)) {
+    if (!setCeremonyRequest(input.data.request, sources)) {
       setError(
         "This browser could not save your request. Copy it, open the workspace and paste it there.",
       );
@@ -157,8 +158,8 @@ export function LandingFilm() {
           <div className="entry-heading">
             <h2>Your turn.</h2>
             <p>
-              Paste the original email or chat. Select a requirement in the
-              workspace to trace it back to the client’s words.
+              Add a proposal, a thread of screenshots or the original email.
+              Trace each decision to the client’s words.
             </p>
           </div>
           <form
@@ -192,7 +193,7 @@ export function LandingFilm() {
                 value={request}
                 readOnly={committing}
                 onChange={(event) => updateRequest(event.target.value)}
-                rows={8}
+                rows={5}
                 placeholder="Paste the email, message, or request exactly as received..."
                 aria-invalid={error ? true : undefined}
                 aria-describedby={
@@ -216,9 +217,23 @@ export function LandingFilm() {
                 className="mt-2 text-xs tabular-nums text-muted"
                 aria-live="polite"
               >
-                {request.trim().length.toLocaleString()} /{" "}
-                {MAX_REQUEST_CHARS.toLocaleString()} characters
+                {count.toLocaleString()} /{" "}
+                {(sources.length
+                  ? MAX_EVIDENCE_CHARS
+                  : MAX_REQUEST_CHARS
+                ).toLocaleString()}{" "}
+                characters
               </p>
+              <SourceIntake
+                files={sources}
+                hasText={!!request.trim()}
+                onChange={(value) => {
+                  setSources(value);
+                  setError(null);
+                }}
+                disabled={committing}
+                setBusy={setBusy}
+              />
             </div>
 
             <div className="entry-actions">
@@ -243,8 +258,8 @@ export function LandingFilm() {
               </div>
               <button
                 type="submit"
-                disabled={committing}
-                aria-busy={committing}
+                disabled={committing || busy}
+                aria-busy={committing || busy}
                 className="start-request"
               >
                 {committing ? "Opening workspace…" : "Analyse request"}

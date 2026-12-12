@@ -3,7 +3,8 @@
  * Safeguard contract: Azure proposes; verification engine decides; user retains final control.
  */
 
-export type RequirementStatus = "confirmed" | "unclear" | "missing" | "excluded";
+export type RequirementStatus =
+  "confirmed" | "unclear" | "missing" | "excluded" | "superseded";
 
 export type RequirementCategory =
   | "deliverable"
@@ -22,11 +23,7 @@ export type RequirementCategory =
   | "other";
 
 export type Provenance =
-  | "rules"
-  | "azure"
-  | "azure+verified"
-  | "manual"
-  | "client_reply";
+  "rules" | "azure" | "azure+verified" | "manual" | "client_reply";
 
 export type Polarity = "include" | "exclude";
 
@@ -53,6 +50,9 @@ export interface Requirement {
   status: RequirementStatus;
   /** Verbatim substring of the original request. Empty only for Missing. */
   source_quote: string;
+  /** Every verified occurrence, including corroborating documents. */
+  evidence_spans?: SourceSpan[];
+  superseded_by?: string;
   source_start: number | null;
   source_end: number | null;
   explanation: string;
@@ -110,9 +110,7 @@ export interface GapRadarCell {
 }
 
 export type ConflictResolution =
-  | "open"
-  | "chosen_by_user"
-  | "confirmed_by_client";
+  "open" | "chosen_by_user" | "confirmed_by_client";
 
 export interface ConflictSide {
   requirement_id: string;
@@ -160,6 +158,7 @@ export interface CoverageSpan {
   text: string;
   covered: boolean;
   related_requirement_ids: string[];
+  related_term_ids?: import("../commercial/terms").TermId[];
 }
 
 export interface CoverageReport {
@@ -171,11 +170,7 @@ export interface CoverageReport {
 }
 
 export type InventionVerdict =
-  | "backed"
-  | "partial"
-  | "invented"
-  | "contradictory"
-  | "placeholder";
+  "backed" | "partial" | "invented" | "contradictory" | "placeholder";
 
 export interface InventionAuditItem {
   section_id: string;
@@ -223,12 +218,15 @@ export interface AnalysisClarificationPlan {
 
 export interface AnalysisResult {
   original_request: string;
+  source_pages?: import("../evidence/sources").SourcePage[];
   /**
    * Verbatim client follow-up text used as reply evidence.
    * Highlight offsets for provenance=client_reply are relative to
    * original_request + "\\n\\n[Client Follow-Up Reply]\\n" + reply_evidence.
    */
   reply_evidence?: string;
+  commercial_answers?: import("../commercial/terms").CommercialAnswers;
+  commercial: import("../commercial/evaluate").CommercialReport;
   requirements: Requirement[];
   conflicts: Conflict[];
   ambiguities: AmbiguityHit[];

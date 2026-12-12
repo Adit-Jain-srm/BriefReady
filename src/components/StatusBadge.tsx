@@ -5,6 +5,7 @@ const LABELS: Record<RequirementStatus, string> = {
   confirmed: "Confirmed",
   unclear: "Unclear",
   missing: "Missing",
+  superseded: "Superseded",
   excluded: "Excluded",
 };
 
@@ -22,7 +23,8 @@ export function StatusBadge({
         status === "confirmed" && "bg-ink text-paper border-ink",
         status === "unclear" && "bg-surface text-ink",
         status === "missing" && "bg-transparent text-muted",
-        status === "excluded" && "bg-surface text-muted line-through",
+        (status === "excluded" || status === "superseded") &&
+          "bg-surface text-muted line-through",
         className,
       )}
     >

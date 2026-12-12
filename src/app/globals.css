@@ -2,6 +2,8 @@
 @import "./styles/landing.css";
 @import "./styles/workspace.css";
 @import "./styles/actions.css";
+@import "./styles/intake.css";
+@import "./styles/commercial.css";
 
 :root {
   --brand: #205b43;

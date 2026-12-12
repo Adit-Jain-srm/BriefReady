@@ -35,9 +35,7 @@ function isUnresolvedQuestion(
   const openConflictRequirementIds = new Set(
     analysis.conflicts
       .filter((conflict) => conflict.resolution === "open")
-      .flatMap((conflict) =>
-        conflict.sides.map((side) => side.requirement_id),
-      ),
+      .flatMap((conflict) => conflict.sides.map((side) => side.requirement_id)),
   );
 
   if (question.related_requirement_ids.length > 0) {
@@ -62,11 +60,17 @@ export function buildClientMessage(
   questionIds: string[],
 ): ClientMessage {
   const requested = new Set(questionIds);
-  const questions = analysis.questions.filter(
-    (question) =>
-      requested.has(question.id) &&
-      isUnresolvedQuestion(analysis, question),
-  );
+  const questions = [
+    ...analysis.commercial.items.flatMap((item) =>
+      item.question && requested.has(item.question_id)
+        ? [{ id: item.question_id, question: item.question }]
+        : [],
+    ),
+    ...analysis.questions.filter(
+      (question) =>
+        requested.has(question.id) && isUnresolvedQuestion(analysis, question),
+    ),
+  ];
   const selectedIds = questions.map((question) => question.id);
 
   const body =

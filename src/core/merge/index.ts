@@ -13,6 +13,7 @@ import {
   maskInjectedInstructions,
   spanOverlapsMask,
 } from "@/core/evidence/injection";
+import { isCommercialValue } from "@/core/commercial/scope";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
 import {
   applySemanticChecks,
@@ -30,6 +31,7 @@ const STATUS_RANK: Record<RequirementStatus, number> = {
   unclear: 2,
   excluded: 2,
   missing: 1,
+  superseded: 0,
 };
 
 function slug(s: string): string {
@@ -141,6 +143,14 @@ export function mergeAndVerify(
       return null;
     }
 
+    if (
+      isCommercialValue(
+        source,
+        quoteCheck.span.start,
+        quoteCheck.span.end,
+        candidate.category,
+      )
+    ) return null;
     const evidenceWindow = clauseAround(
       source,
       quoteCheck.span.start,

@@ -2,6 +2,8 @@
  * Framework-neutral export AST for renderers such as Markdown, PDF, or DOCX.
  */
 
+import { commercialLines, commercialHeading } from "@/core/commercial/summary";
+import { evidenceIndex } from "@/core/evidence/citations";
 import type { AcceptanceCriterion } from "@/core/acceptance/build";
 import type { AnalysisResult } from "@/core/domain";
 import type { WorkPack } from "@/core/work-pack/build";
@@ -157,14 +159,37 @@ export function buildExportDocument(
       "No open clarification questions.",
       true,
     ),
+    listSection("conflicts", "Open conflicts", conflicts, "No open conflicts."),
     listSection(
-      "conflicts",
-      "Open conflicts",
-      conflicts,
-      "No open conflicts.",
+      "commercial",
+      commercialHeading(analysis.commercial),
+      commercialLines(analysis.commercial).map((text) => ({
+        type: "list_item" as const,
+        text,
+        status: null,
+        requirement_ids: [],
+        evidence_quotes: [],
+      })),
+      "",
     ),
   ];
 
+  const evidence = evidenceIndex(analysis);
+  if (evidence.length)
+    children.push(
+      listSection(
+        "sources",
+        "Source evidence",
+        evidence.map(({ id, location, quote, status }) => ({
+          type: "list_item",
+          text: location,
+          status,
+          requirement_ids: [id],
+          evidence_quotes: [quote],
+        })),
+        "",
+      ),
+    );
   if (options.acceptance) {
     children.push(
       listSection(

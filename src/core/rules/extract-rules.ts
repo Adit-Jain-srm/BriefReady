@@ -3,11 +3,9 @@
  * Produces candidates; verification engine still decides final status.
  */
 
-import {
-  DELIVERABLE_PATTERNS,
-  FEATURE_PATTERNS,
-} from "./lexicon";
+import { DELIVERABLE_PATTERNS, FEATURE_PATTERNS } from "./lexicon";
 import type { CandidateRequirement } from "@/core/domain";
+import { isCommercialValue } from "@/core/commercial/scope";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
 import { extractOpenVocabCandidates } from "./open-vocab";
 
@@ -16,7 +14,13 @@ function pushUnique(
   candidate: CandidateRequirement,
 ): void {
   const key = `${candidate.claim_key}|${candidate.source_quote.toLowerCase()}|${candidate.proposed_status}`;
-  if (list.some((c) => `${c.claim_key}|${c.source_quote.toLowerCase()}|${c.proposed_status}` === key)) {
+  if (
+    list.some(
+      (c) =>
+        `${c.claim_key}|${c.source_quote.toLowerCase()}|${c.proposed_status}` ===
+        key,
+    )
+  ) {
     return;
   }
   list.push(candidate);
@@ -56,9 +60,26 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   }
 
   for (const f of FEATURE_PATTERNS) {
-    const m = f.pattern.exec(source);
+    const m =
+      f.key === "feature:payment"
+        ? [...source.matchAll(new RegExp(f.pattern.source, "gi"))].find(
+            (hit) =>
+              !isCommercialValue(
+                source,
+                hit.index,
+                hit.index + hit[0].length,
+                "feature",
+              ),
+          )
+        : f.pattern.exec(source);
     if (!m) continue;
-    const verified = verifyExactQuote(source, m[0]);
+    const phrase =
+      f.key === "feature:payment" && source.indexOf(m[0]) !== m.index
+        ? (/^payment (?:gateway|integration|processing|processor|form|page|button|api|system|module|feature|flow)\b/i.exec(
+            source.slice(m.index),
+          )?.[0] ?? m[0])
+        : m[0];
+    const verified = verifyExactQuote(source, phrase, { preferNear: m.index });
     if (!verified.ok) continue;
     pushUnique(out, {
       title: f.title,
@@ -74,7 +95,10 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   }
 
   // Timeline: concrete dates / relative windows
-  const datePatterns: Array<{ re: RegExp; title: (m: RegExpExecArray) => string }> = [
+  const datePatterns: Array<{
+    re: RegExp;
+    title: (m: RegExpExecArray) => string;
+  }> = [
     {
       re: /\bby\s+((?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}[\/\-]\d{1,2}(?:[\/\-]\d{2,4})?)\b/i,
       title: (m) => `Deadline: ${m[1]}`,
@@ -115,7 +139,9 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   // Urgency without date → unclear (rules authority)
   if (
     /\b(asap|urgently|as soon as possible)\b/i.test(source) &&
-    !out.some((c) => c.category === "timeline" && c.proposed_status === "confirmed")
+    !out.some(
+      (c) => c.category === "timeline" && c.proposed_status === "confirmed",
+    )
   ) {
     const m = /\b(asap|urgently|as soon as possible)\b/i.exec(source);
     if (m) {
@@ -138,8 +164,18 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
 
   // Budget
   const budgetRe =
-    /\$\s?\d[\d,]*(?:\.\d+)?(?:\s*(?:k|K))?|\b(?:USD|INR|EUR|GBP)\s?\d[\d,]*(?:\.\d+)?|\b\d[\d,]*\s*(?:USD|INR|dollars|rupees)\b/i;
-  const budgetMatch = budgetRe.exec(source);
+    /(?:[$₹€£]|\b(?:USD|INR|EUR|GBP))\s?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s*k\b)?|\b\d[\d,]*\s*(?:USD|INR|EUR|GBP|dollars|rupees)\b/i;
+  const budgetMatch = [
+    ...source.matchAll(new RegExp(budgetRe.source, "gi")),
+  ].find(
+    (hit) =>
+      !isCommercialValue(
+        source,
+        hit.index,
+        hit.index + hit[0].length,
+        "budget",
+      ),
+  );
   if (budgetMatch) {
     const verified = verifyExactQuote(source, budgetMatch[0]);
     if (verified.ok) {
@@ -178,7 +214,11 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   }
 
   // Content ownership hints
-  if (/\b(we will (provide|supply)|client (will )?(provide|supply)|i(?:'| wi)?ll (send|provide))\b/i.test(source)) {
+  if (
+    /\b(we will (provide|supply)|client (will )?(provide|supply)|i(?:'| wi)?ll (send|provide))\b/i.test(
+      source,
+    )
+  ) {
     const m =
       /\b(we will (provide|supply)|client (will )?(provide|supply)|i(?:'| wi)?ll (send|provide))[^.!?\n]{0,80}/i.exec(
         source,
@@ -242,10 +282,15 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   }
 
   // Acceptance / DoD hints
-  if (/\b(acceptance criteria|definition of done|sign[\s-]?off|approved by)\b/i.test(source)) {
-    const m = /\b(acceptance criteria|definition of done|sign[\s-]?off|approved by)[^.!?\n]{0,60}/i.exec(
+  if (
+    /\b(acceptance criteria|definition of done|sign[\s-]?off|approved by)\b/i.test(
       source,
-    );
+    )
+  ) {
+    const m =
+      /\b(acceptance criteria|definition of done|sign[\s-]?off|approved by)[^.!?\n]{0,60}/i.exec(
+        source,
+      );
     if (m) {
       const verified = verifyExactQuote(source, m[0].trim());
       if (verified.ok) {

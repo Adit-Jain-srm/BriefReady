@@ -4,6 +4,9 @@ import {
   type AzureProposal,
   type CandidateRequirement,
 } from "@/core/domain";
+import { evaluateCommercial } from "@/core/commercial/evaluate";
+import { reconcileEvidence } from "@/core/evidence/reconcile";
+import { evidenceRegions, type SourcePage } from "@/core/evidence/sources";
 import { buildBrief, buildChecklist } from "@/core/artifacts/brief";
 import { auditBriefInvention } from "@/core/artifacts/invention-audit";
 import { buildQuestions } from "@/core/artifacts/questions";
@@ -24,6 +27,7 @@ export {
 } from "@/core/domain";
 
 export interface AnalyzeOptions {
+  sourcePages?: SourcePage[];
   azureProposal?: AzureProposal | null;
   azureAttempted?: boolean;
   azureOk?: boolean;
@@ -43,9 +47,10 @@ export function analyzeRequest(
   rawRequest: string,
   options: AnalyzeOptions = {},
 ): AnalysisResult {
-  const { request } = analyzeInputSchema.parse({ request: rawRequest });
-
-  const ruleCandidates = extractRuleCandidates(request);
+  const pages = options.sourcePages?.length ? options.sourcePages : undefined;
+  const request = pages
+    ? rawRequest
+    : analyzeInputSchema.parse({ request: rawRequest }).request;
   const azureCandidates: CandidateRequirement[] = (
     options.azureProposal?.candidates ?? []
   ).map((c) => ({
@@ -54,13 +59,22 @@ export function analyzeRequest(
     provenance: "azure" as const,
   }));
 
-  const { requirements: merged, stats } = mergeAndVerify(
-    request,
-    ruleCandidates,
-    azureCandidates,
-  );
+  const { requirements: merged, stats } = pages
+    ? reconcileEvidence(request, pages, azureCandidates)
+    : mergeAndVerify(request, extractRuleCandidates(request), azureCandidates);
 
-  const ambiguities = detectVagueTerms(request);
+  // A short vague term can repeat across documents. Check it in its own
+  // page and never look ahead into the next document for a qualifying date.
+  const ambiguities = pages
+    ? evidenceRegions(pages).flatMap((page) =>
+        detectVagueTerms(request.slice(page.start, page.end)).map((hit) => ({
+          ...hit,
+          id: `amb-${page.start + hit.start}`,
+          start: page.start + hit.start,
+          end: page.start + hit.end,
+        })),
+      )
+    : detectVagueTerms(request);
 
   const ambiguityReqs = ambiguities.map((a, i) => ({
     id: `amb-req-${i + 1}`,
@@ -68,6 +82,9 @@ export function analyzeRequest(
     category: "ambiguity" as const,
     status: "unclear" as const,
     source_quote: a.quote,
+    ...(pages
+      ? { evidence_spans: [{ start: a.start, end: a.end, quote: a.quote }] }
+      : {}),
     source_start: a.start,
     source_end: a.end,
     explanation: a.explanation,
@@ -77,7 +94,9 @@ export function analyzeRequest(
     claim_key: `ambiguity:${a.term}:${a.start}`,
   }));
 
-  const { gaps, missing } = buildGapsAndMissing(merged);
+  const { gaps, missing } = buildGapsAndMissing(
+    merged.filter((r) => r.status !== "superseded"),
+  );
   const requirements = [...merged, ...ambiguityReqs, ...missing];
 
   requirements.forEach((r, i) => {
@@ -93,7 +112,11 @@ export function analyzeRequest(
   );
   const brief = buildBrief(requirements, conflicts);
   const checklist = buildChecklist(requirements);
-  const coverage = buildCoverageLedger(request, requirements);
+  const commercial = evaluateCommercial({
+    original_request: request,
+    source_pages: pages,
+  });
+  const coverage = buildCoverageLedger(request, requirements, commercial);
   const invention_audit = auditBriefInvention(brief, requirements);
   const readiness = scoreReadiness(gaps);
 
@@ -102,6 +125,8 @@ export function analyzeRequest(
   // Build graph/plan against the result shape before attaching them.
   const partial: AnalysisResult = {
     original_request: request,
+    commercial,
+    ...(pages ? { source_pages: pages } : {}),
     requirements,
     conflicts,
     ambiguities,

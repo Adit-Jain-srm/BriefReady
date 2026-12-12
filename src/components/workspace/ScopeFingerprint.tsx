@@ -92,8 +92,9 @@ export function ScopeFingerprint() {
     <section className="space-y-3 border-t-2 border-brand bg-surface p-4">
       <h3 className="font-display text-2xl">Scope fingerprint</h3>
       <p className="text-sm text-muted">
-        The fingerprint covers confirmed requirements only. Free-form brief text
-        is outside its scope.
+        The fingerprint covers confirmed requirements only. Commercial terms and
+        free-form brief text are outside its scope.
+        {result && ` Commercial review · ${result.commercial.open} open.`}
       </p>
       {pendingAdopt && (
         <p role="status" className="text-sm text-brand">

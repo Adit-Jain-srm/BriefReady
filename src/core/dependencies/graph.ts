@@ -142,7 +142,7 @@ export function buildDependencyGraph(
       kind: "requirement",
       label: requirement.title,
       status:
-        requirement.status === "confirmed" || requirement.status === "excluded"
+        requirement.status === "confirmed" || requirement.status === "excluded" || requirement.status === "superseded"
           ? "resolved"
           : "unresolved",
     });

@@ -3,12 +3,23 @@
  */
 
 import type { AnalysisResult } from "@/lib/engine";
-import type { AnalyzeStreamStage, AnalyzeStreamPartial } from "./analyze-stream-types";
-export type { AnalyzeStreamStage, AnalyzeStreamPartial } from "./analyze-stream-types";
+import type {
+  AnalyzeStreamStage,
+  AnalyzeStreamPartial,
+} from "./analyze-stream-types";
+export type {
+  AnalyzeStreamStage,
+  AnalyzeStreamPartial,
+} from "./analyze-stream-types";
 import { z } from "zod";
-import { analysisResultSchema, readinessScoreSchema, requirementSchema } from "@/core/domain/schemas";
+import {
+  analysisResultSchema,
+  readinessScoreSchema,
+  requirementSchema,
+} from "@/core/domain/schemas";
 
 export type AnalyzeStreamHandlers = {
+  sources?: import("@/core/evidence/sources").EvidenceFile[];
   onStage?: (stage: AnalyzeStreamStage) => void;
   onPartial?: (partial: AnalyzeStreamPartial) => void;
   signal?: AbortSignal;
@@ -74,6 +85,7 @@ async function analyzeRequestJson(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       request,
+      sources: opts.sources,
       recover: opts.recover === true,
     }),
     signal: opts.signal,
@@ -83,7 +95,9 @@ async function analyzeRequestJson(
     data = (await res.json()) as AnalysisResult & { error?: string };
   } catch {
     throw new AnalyzeStreamError(
-      res.ok ? "Analysis returned invalid JSON" : `Analysis failed (${res.status})`,
+      res.ok
+        ? "Analysis returned invalid JSON"
+        : `Analysis failed (${res.status})`,
       res.status || 502,
     );
   }
@@ -111,6 +125,7 @@ export async function analyzeRequestStream(
       },
       body: JSON.stringify({
         request,
+        sources: opts.sources,
         recover: opts.recover === true,
       }),
       signal: opts.signal,
@@ -122,7 +137,8 @@ export async function analyzeRequestStream(
   }
 
   const contentType = (res.headers.get("content-type") ?? "").toLowerCase();
-  if (res.status === 404 || res.status === 405) return analyzeRequestJson(request, opts);
+  if (res.status === 404 || res.status === 405)
+    return analyzeRequestJson(request, opts);
   if (
     contentType.includes("application/json") ||
     (res.ok && !contentType.includes("text/event-stream"))
@@ -180,19 +196,18 @@ export async function analyzeRequestStream(
   let buffer = "";
   let finalResult: AnalysisResult | null = null;
 
-  const handleFrame = (
-    frame: { event: string; data: unknown },
-  ): AnalyzeStreamError | null => {
+  const handleFrame = (frame: {
+    event: string;
+    data: unknown;
+  }): AnalyzeStreamError | null => {
     if (!isRecord(frame.data)) return null;
 
     if (frame.event === "stage") {
       const id = typeof frame.data.id === "string" ? frame.data.id : "";
       const label =
         typeof frame.data.label === "string" ? frame.data.label : "";
-      const index =
-        typeof frame.data.index === "number" ? frame.data.index : 0;
-      const total =
-        typeof frame.data.total === "number" ? frame.data.total : 1;
+      const index = typeof frame.data.index === "number" ? frame.data.index : 0;
+      const total = typeof frame.data.total === "number" ? frame.data.total : 1;
       if (label) {
         opts.onStage?.({ id, label, index, total });
       }

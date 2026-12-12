@@ -29,7 +29,7 @@ import {
   createEmptyDraft,
   loadDraft,
   saveDraft,
-  takeCeremonyRequest,
+  takeCeremonyIntake,
   type WorkspaceStage,
 } from "@/lib/storage";
 
@@ -69,14 +69,15 @@ export function WorkspaceProvider({
     if (hydratedRef.current) return;
     hydratedRef.current = true;
     const draft = loadDraft();
-    const ceremony = takeCeremonyRequest();
+    const ceremony = takeCeremonyIntake();
     if (ceremony) {
       // New landing request must not keep a stale ledger/snapshot from a prior draft.
       autoAnalyseCeremonyRef.current = true;
       dispatch({
         type: "HYDRATE",
         state: {
-          request: ceremony,
+          request: ceremony.request,
+          sources: ceremony.sources,
           result: null,
           stage: "analyse",
           protectBaseline: "",
@@ -98,11 +99,13 @@ export function WorkspaceProvider({
     }
     const request = draft?.request ?? "";
     const result = draft?.result ?? null;
-    const diverged = isAnalysisStale({ request, result });
+    const sources = draft?.sources ?? [];
+    const diverged = isAnalysisStale({ request, sources, result });
     dispatch({
       type: "HYDRATE",
       state: {
         request,
+        sources,
         result,
         stage: diverged ? "analyse" : (draft?.stage ?? initialStage),
         protectBaseline: draft?.protectBaseline ?? "",
@@ -140,6 +143,7 @@ export function WorkspaceProvider({
     const result = saveDraft({
       ...createEmptyDraft(),
       request: state.request,
+      sources: state.sources,
       result: state.result,
       stage: state.stage,
       protectBaseline: state.protectBaseline,
@@ -161,6 +165,7 @@ export function WorkspaceProvider({
   }, [
     state.hydrated,
     state.request,
+    state.sources,
     state.result,
     state.stage,
     state.protectBaseline,
@@ -196,6 +201,7 @@ export function WorkspaceProvider({
       dispatch({ type: "SET_LOADING", loading: true });
       try {
         const data = await analyzeRequestStream(state.request, {
+          sources: state.sources.length ? state.sources : undefined,
           recover: opts?.recover === true,
           signal: abort.signal,
           onStage: (stage) => {
@@ -212,7 +218,7 @@ export function WorkspaceProvider({
           },
         });
         if (gen !== operationRef.current) return;
-        dispatch({ type: "SET_RESULT", result: data });
+        dispatch({ type: "SET_RESULT", result: data, refresh: true });
         dispatch({ type: "SET_TOAST", toast: null });
         sfxAnalyseDone();
         if (data.conflicts.some((conflict) => conflict.resolution === "open")) {
@@ -255,7 +261,7 @@ export function WorkspaceProvider({
         }
       }
     },
-    [state.request],
+    [state.request, state.sources],
   );
 
   // Ceremony → auto-start streaming analyse once request is hydrated.
@@ -263,13 +269,20 @@ export function WorkspaceProvider({
     if (!state.hydrated || !autoAnalyseCeremonyRef.current) return;
     if (state.result || state.loading) return;
     const len = state.request.trim().length;
-    if (len < MIN_REQUEST_CHARS) {
+    if (!state.sources.length && len < MIN_REQUEST_CHARS) {
       autoAnalyseCeremonyRef.current = false;
       return;
     }
     autoAnalyseCeremonyRef.current = false;
     void analyse();
-  }, [state.hydrated, state.request, state.result, state.loading, analyse]);
+  }, [
+    state.hydrated,
+    state.request,
+    state.sources,
+    state.result,
+    state.loading,
+    analyse,
+  ]);
 
   const compare = useCallback(async () => {
     const gen = ++operationRef.current;
@@ -280,7 +293,11 @@ export function WorkspaceProvider({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          baseline: state.protectBaseline,
+          baseline:
+            state.result?.source_pages &&
+            state.protectBaseline.trim() === state.result.original_request
+              ? state.result
+              : state.protectBaseline,
           revised: state.protectRevision,
         }),
       });
@@ -310,7 +327,7 @@ export function WorkspaceProvider({
         dispatch({ type: "SET_LOADING", loading: false });
       }
     }
-  }, [state.protectBaseline, state.protectRevision]);
+  }, [state.protectBaseline, state.protectRevision, state.result]);
 
   const submitReplies = useCallback(async () => {
     if (!state.result) return;
@@ -338,16 +355,25 @@ export function WorkspaceProvider({
       const okCount = applied.filter((answer) => answer.ok).length;
       const failCount = applied.length - okCount;
       if (okCount > 0) {
-        dispatch({ type: "SET_RESULT", result: next });
+        const commercialOnly = applied.every(
+          (a) => !a.ok || a.question_id.startsWith("commercial-"),
+        );
+        if (commercialOnly) dispatch({ type: "SET_COMMERCIAL", result: next });
+        else dispatch({ type: "SET_RESULT", result: next });
         for (const answer of applied.filter((answer) => !answer.ok)) {
           const question = state.result.questions.find(
             (q) => q.id === answer.question_id,
           );
-          const remaining = (next as AnalysisResult).questions.find(
-            (q) =>
-              q.category === question?.category &&
-              q.question === question.question,
+          const term = (next as AnalysisResult).commercial.items.find(
+            (item) => item.question && item.question_id === answer.question_id,
           );
+          const remaining = term
+            ? { id: term.question_id }
+            : (next as AnalysisResult).questions.find(
+                (q) =>
+                  q.category === question?.category &&
+                  q.question === question.question,
+              );
           if (remaining)
             dispatch({
               type: "SET_REPLY_ANSWER",
@@ -357,13 +383,14 @@ export function WorkspaceProvider({
         }
         sfxConfirm();
       }
-      const delta =
-        typeof before === "number" && typeof after === "number"
+      const delta = applied.some((a) => a.question_id.startsWith("commercial-"))
+        ? ` ${next.commercial.open} commercial terms open.`
+        : typeof before === "number" && typeof after === "number"
           ? ` Readiness ${before} → ${after}.`
           : "";
       dispatch({
         type: "SET_TOAST",
-        toast: `Replies: ${okCount} applied, ${failCount} rejected.${delta}`,
+        toast: `Replies: ${okCount} applied, ${failCount} rejected.${delta} ${applied.find((a) => !a.ok)?.reason ?? ""}`,
       });
     } catch (err) {
       if (gen !== operationRef.current) return;

@@ -3,35 +3,33 @@
  * Keeps JSON `runAnalyze` intact for non-stream clients.
  */
 
-import { z } from "zod";
+import { intakeSchema } from "@/core/domain/schemas";
+import { assembleEvidence } from "@/core/evidence/sources";
 import {
-  analyzeInputSchema,
   analyzeRequest,
   analysisResultSchema,
-  MAX_REQUEST_CHARS,
   type AnalyzeOptions,
   type AnalysisResult,
   type AzureProposal,
 } from "@/core";
-import type { AnalyzeStreamEvent, AnalyzeStreamPartial } from "@/lib/analyze-stream-types";
-export type { AnalyzeStreamEvent, AnalyzeStreamStage, AnalyzeStreamPartial } from "@/lib/analyze-stream-types";
+import type {
+  AnalyzeStreamEvent,
+  AnalyzeStreamPartial,
+} from "@/lib/analyze-stream-types";
+export type {
+  AnalyzeStreamEvent,
+  AnalyzeStreamStage,
+  AnalyzeStreamPartial,
+} from "@/lib/analyze-stream-types";
 import { getProposalProvider } from "@/server/providers";
 import { repairFailedQuotes } from "@/server/providers/azure/quote-repair";
 import { redactPii, restorePiiDeep } from "@/server/privacy/redact";
-
-const analyzeStreamInputSchema = analyzeInputSchema.extend({
-  recover: z.boolean().optional(),
-});
 
 const MAX_RECOVERY_CLAUSES = 20;
 
 const TOTAL_STAGES = 7;
 
-function stage(
-  index: number,
-  id: string,
-  label: string,
-): AnalyzeStreamEvent {
+function stage(index: number, id: string, label: string): AnalyzeStreamEvent {
   return {
     event: "stage",
     data: { id, label, index, total: TOTAL_STAGES },
@@ -70,7 +68,7 @@ export async function* runAnalyzeStream(
   options?: { signal?: AbortSignal },
 ): AsyncGenerator<AnalyzeStreamEvent> {
   const signal = options?.signal;
-  const parsed = analyzeStreamInputSchema.safeParse(body);
+  const parsed = intakeSchema.safeParse(body);
   if (!parsed.success) {
     yield {
       event: "error",
@@ -82,17 +80,10 @@ export async function* runAnalyzeStream(
     return;
   }
 
-  const original = parsed.data.request;
-  if (original.length > MAX_REQUEST_CHARS) {
-    yield {
-      event: "error",
-      data: {
-        error: `Request exceeds ${MAX_REQUEST_CHARS} characters`,
-        status: 400,
-      },
-    };
-    return;
-  }
+  const { text: original, pages: sourcePages } = assembleEvidence(
+    parsed.data.request,
+    parsed.data.sources,
+  );
 
   if (aborted(signal)) {
     yield {
@@ -108,6 +99,7 @@ export async function* runAnalyzeStream(
 
   yield stage(2, "rules", "Building rules ledger…");
   const rulesPreview = analyzeRequest(original, {
+    sourcePages,
     mode: "rules-only",
     azureAttempted: false,
     azureOk: false,
@@ -171,10 +163,7 @@ export async function* runAnalyzeStream(
       azureOk = true;
       yield stage(4, "repair", "Repairing unverified quotes…");
       if (provider.kind === "azure") {
-        const repair = await repairFailedQuotes(
-          redacted,
-          azureResult.proposal,
-        );
+        const repair = await repairFailedQuotes(redacted, azureResult.proposal);
         if (aborted(signal)) {
           yield {
             event: "error",
@@ -206,6 +195,7 @@ export async function* runAnalyzeStream(
   }
 
   const analysisOptions = (): AnalyzeOptions => ({
+    sourcePages,
     azureProposal,
     azureAttempted,
     azureOk,
@@ -227,15 +217,17 @@ export async function* runAnalyzeStream(
     }
 
     yield stage(5, "verify", "Verifying against evidence…");
-    let result = azureOk ? analyzeRequest(original, analysisOptions()) : {
-      ...rulesPreview,
-      meta: {
-        ...rulesPreview.meta,
-        azure_attempted: azureAttempted,
-        azure_error: azureError,
-        provider_id: provider?.kind ?? "none",
-      },
-    };
+    let result = azureOk
+      ? analyzeRequest(original, analysisOptions())
+      : {
+          ...rulesPreview,
+          meta: {
+            ...rulesPreview.meta,
+            azure_attempted: azureAttempted,
+            azure_error: azureError,
+            provider_id: provider?.kind ?? "none",
+          },
+        };
 
     yield {
       event: "partial",

@@ -23,12 +23,14 @@ function WorkspaceInner() {
   const searchParams = useSearchParams();
   const { state, dispatch, clearAll } = useWorkspace();
   const stageParam = searchParams.get("stage");
-  const canReview = state.result !== null && !isAnalysisStale(state);
+  const canReview =
+    !state.importing && state.result !== null && !isAnalysisStale(state);
   const stageIndex = WORKSPACE_STAGES.findIndex(
     (stage) => stage.id === state.stage,
   );
   const next = WORKSPACE_STAGES[stageIndex + 1];
   const previousStage = useRef(state.stage);
+  const answerTarget = useRef<string | null>(null);
 
   const navigateStage = useCallback(
     (stage: WorkspaceStage) => {
@@ -41,6 +43,11 @@ function WorkspaceInner() {
     },
     [dispatch],
   );
+
+  function resolve(id?: string) {
+    answerTarget.current = id ?? null;
+    navigateStage("resolve");
+  }
 
   useEffect(() => {
     if (!state.hydrated) return;
@@ -61,6 +68,20 @@ function WorkspaceInner() {
   useEffect(() => {
     if (previousStage.current === state.stage) return;
     previousStage.current = state.stage;
+    const target = answerTarget.current;
+    answerTarget.current = null;
+    if (target && state.stage === "resolve") {
+      const details = document.querySelector<HTMLDetailsElement>(
+        "#commercial-answers",
+      );
+      const field = document.getElementById("answer-" + target);
+      if (details && field) {
+        details.open = true;
+        field.focus({ preventScroll: true });
+        field.scrollIntoView({ block: "center", behavior: "instant" });
+        return;
+      }
+    }
     focusWorkspace();
   }, [state.stage]);
 
@@ -83,6 +104,7 @@ function WorkspaceInner() {
             <SfxMuteToggle />
             <button
               type="button"
+              disabled={state.importing}
               onClick={() => {
                 if (
                   typeof window !== "undefined" &&
@@ -129,12 +151,10 @@ function WorkspaceInner() {
       >
         <div className="min-w-0">
           <div key={state.stage} className="workspace-stage-enter min-w-0">
-            {state.stage === "analyse" && (
-              <AnalyseStage onResolve={() => navigateStage("resolve")} />
-            )}
+            {state.stage === "analyse" && <AnalyseStage onResolve={resolve} />}
             {state.stage === "protect" && <ProtectStage />}
             {state.stage === "resolve" && <ResolveStage />}
-            {state.stage === "brief" && <BriefStage />}
+            {state.stage === "brief" && <BriefStage onResolve={resolve} />}
             {canReview && next && (
               <div className="mt-6 flex justify-end border-t border-line pt-4">
                 <button

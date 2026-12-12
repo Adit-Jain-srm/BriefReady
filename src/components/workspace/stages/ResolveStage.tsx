@@ -1,17 +1,50 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { AnalysisResult } from "@/core/domain";
+import type { AnalysisResult, ConflictSide } from "@/core/domain";
+import { excerpt } from "@/core/evidence/citations";
+import { evidenceCorpus } from "@/core/evidence/corpus";
+import { sourceAt, pageLabel } from "@/core/evidence/sources";
 import { focusWorkspace } from "../focus";
 import { isAnalysisStale } from "../workspace-state";
 import { CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { askOrder, buildDependencyGraph } from "@/core/dependencies/graph";
 import { optimizeClarifications } from "@/core/clarification/optimize";
+import { openTerms } from "@/core/commercial/summary";
+import { CommercialQuestions } from "../CommercialQuestions";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadBlob } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { requirementStatusTone, statusToneClass } from "../statusStyles";
 import { useWorkspace } from "../WorkspaceStore";
+
+function ConflictExcerpt({
+  result,
+  side,
+}: {
+  result: AnalysisResult;
+  side: ConflictSide;
+}) {
+  const start = side.source_start,
+    end = side.source_end;
+  if (start == null || end == null) return <>“{side.source_quote}”</>;
+  const page = sourceAt(result.source_pages, start, end);
+  if (!page) return <>“{side.source_quote}”</>;
+  return (
+    <>
+      <strong className="block [overflow-wrap:anywhere]">
+        {pageLabel(page)}
+      </strong>
+      “
+      {excerpt(
+        evidenceCorpus(result),
+        { start, end, quote: side.source_quote },
+        page,
+      )}
+      ”
+    </>
+  );
+}
 
 export function ResolveStage() {
   const { state, dispatch, submitReplies, chooseConflict } = useWorkspace();
@@ -24,6 +57,7 @@ export function ResolveStage() {
   const composer = message?.source === result ? message.body : null;
   const [composeError, setComposeError] = useState<string | null>(null);
   const [composeLoading, setComposeLoading] = useState(false);
+  const [includeCommercial, setIncludeCommercial] = useState(true);
   const [focusId, setFocusId] = useState<string | null>(null);
 
   const plan = useMemo(() => {
@@ -53,6 +87,8 @@ export function ResolveStage() {
     );
   }
 
+  const commercial = openTerms(result.commercial);
+  const priorityTerms = commercial.slice(0, 3);
   const questionsText = result.questions
     .map((q, i) => `${i + 1}. ${q.question}`)
     .join("\n");
@@ -66,7 +102,12 @@ export function ResolveStage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           analysis: result,
-          question_ids: plan?.question_ids,
+          question_ids: [
+            ...(plan?.question_ids ?? []),
+            ...(includeCommercial
+              ? priorityTerms.map((term) => term.question_id)
+              : []),
+          ],
         }),
       });
       const data = await res.json();
@@ -152,6 +193,7 @@ export function ResolveStage() {
 
       {graphView.items.length === 0 &&
         result.conflicts.every((c) => c.resolution !== "open") &&
+        !commercial.length &&
         result.questions.length === 0 && (
           <p className="border border-dashed border-line p-4 text-sm text-muted">
             Nothing left to resolve — no open conflicts or clarification
@@ -298,7 +340,7 @@ export function ResolveStage() {
                           </span>
                         )}
                         <span className="mt-0.5 block font-mono text-[12px] text-muted">
-                          “{side.source_quote}”
+                          <ConflictExcerpt side={side} result={result} />
                         </span>
                       </span>
                     </button>
@@ -311,13 +353,14 @@ export function ResolveStage() {
       )}
 
       <section className="space-y-3">
+        <CommercialQuestions report={result.commercial} />
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-sm font-semibold">Clarification questions</h3>
           <CopyButton text={questionsText} label="Copy questions" />
         </div>
 
         {result.questions.length === 0 ? (
-          <p className="text-sm text-muted">No open questions.</p>
+          <p className="text-sm text-muted">No open project questions.</p>
         ) : (
           <div className="grid gap-3 xl:grid-cols-2">
             {result.questions.map((q) => (
@@ -362,6 +405,22 @@ export function ResolveStage() {
           </div>
         )}
 
+        {priorityTerms.length > 0 && (
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              className="size-4 shrink-0 accent-brand"
+              checked={includeCommercial}
+              onChange={(e) => {
+                setIncludeCommercial(e.target.checked);
+                setMessage(null);
+              }}
+            />
+            Include {priorityTerms.length} commercial{" "}
+            {priorityTerms.length === 1 ? "question" : "questions"} in the
+            client message · {priorityTerms.map((t) => t.title).join(", ")}
+          </label>
+        )}
         <div className="answer-actions sticky bottom-0 grid grid-cols-[1fr_1.3fr] gap-2 border-t border-line bg-paper py-2 sm:flex">
           <button
             type="button"
@@ -392,7 +451,8 @@ export function ResolveStage() {
               loading ||
               composeLoading ||
               stale ||
-              result.questions.length === 0
+              (!result.questions.length &&
+                (!includeCommercial || !priorityTerms.length))
             }
             onClick={() => void composeMessage()}
             className="inline-flex min-h-11 items-center justify-center gap-2 border border-line px-2 text-sm enabled:hover:border-ink disabled:opacity-50 sm:px-4"

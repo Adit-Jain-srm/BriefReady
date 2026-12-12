@@ -20,10 +20,13 @@ export function ProtectStage() {
   const stale = isAnalysisStale(state);
   const baseLen = protectBaseline.trim().length;
   const revLen = protectRevision.trim().length;
+  const usingFiles = Boolean(
+    result?.source_pages && protectBaseline.trim() === result.original_request,
+  );
   const canCompare =
-    baseLen >= MIN_REQUEST_CHARS &&
+    (usingFiles ||
+      (baseLen >= MIN_REQUEST_CHARS && baseLen <= MAX_REQUEST_CHARS)) &&
     revLen >= MIN_REQUEST_CHARS &&
-    baseLen <= MAX_REQUEST_CHARS &&
     revLen <= MAX_REQUEST_CHARS;
   return (
     <div className="flex flex-col gap-6">
@@ -56,7 +59,9 @@ export function ProtectStage() {
       <h3 className="font-display text-2xl">Compare requests</h3>
       <div className="grid gap-4 lg:grid-cols-2">
         <label className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Baseline</span>
+          <span className="text-sm font-medium">
+            Baseline{usingFiles && " · reviewed sources"}
+          </span>
           <textarea
             value={protectBaseline}
             onChange={(e) =>
@@ -218,7 +223,7 @@ export function ProtectStage() {
         </div>
       )}
 
-      {protectCompare && (
+      {protectCompare && !protectCompare.revised.source_pages && (
         <button
           type="button"
           className="min-h-11 self-start border border-line px-4 text-sm"
@@ -227,12 +232,16 @@ export function ProtectStage() {
             if (
               typeof window !== "undefined" &&
               !window.confirm(
-                "Replace the current ledger with the revised analysis? Snapshot and replies will reset.",
+                state.sources.length
+                  ? "Replace the current project with this revised text? The attached sources, snapshot and replies will be removed from the draft."
+                  : "Replace the current ledger with the revised analysis? Snapshot and replies will reset.",
               )
             ) {
               button.focus();
               return;
             }
+            if (state.sources.length)
+              dispatch({ type: "SET_SOURCES", sources: [] });
             dispatch({
               type: "SET_RESULT",
               result: protectCompare.revised,

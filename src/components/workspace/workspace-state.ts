@@ -1,3 +1,5 @@
+import { withCommercial } from "@/core/commercial/evaluate";
+import { assembleEvidence, type EvidenceFile } from "@/core/evidence/sources";
 import type { AnalysisResult, Requirement } from "@/lib/engine";
 import type { DriftReport } from "@/core/drift/compare";
 import type { ImpactReport } from "@/core/impact/analyze";
@@ -21,6 +23,8 @@ export type ProtectCompareState = {
 } | null;
 
 export type WorkspaceState = {
+  sources: EvidenceFile[];
+  importing: boolean;
   request: string;
   result: AnalysisResult | null;
   stage: WorkspaceStage;
@@ -43,6 +47,8 @@ export type WorkspaceState = {
 };
 
 export type Action =
+  | { type: "SET_SOURCES"; sources: EvidenceFile[] }
+  | { type: "SET_IMPORTING"; importing: boolean }
   | { type: "HYDRATE"; state: Partial<WorkspaceState> }
   | { type: "SET_REQUEST"; request: string }
   | { type: "SET_STAGE"; stage: WorkspaceStage }
@@ -57,7 +63,9 @@ export type Action =
       result: AnalysisResult | null;
       /** Keep draft clarification answers (e.g. conflict choose-side). */
       preserveReplies?: boolean;
+      refresh?: boolean;
     }
+  | { type: "SET_COMMERCIAL"; result: AnalysisResult }
   | { type: "SET_ACTIVE_REQ"; req: Requirement | null }
   | { type: "SET_PROTECT_BASELINE"; value: string }
   | { type: "SET_PROTECT_REVISION"; value: string }
@@ -81,6 +89,8 @@ export type Action =
 export function initialState(): WorkspaceState {
   return {
     request: "",
+    sources: [],
+    importing: false,
     result: null,
     stage: "analyse",
     stageChanges: 0,
@@ -106,9 +116,34 @@ export function reducer(state: WorkspaceState, action: Action): WorkspaceState {
   switch (action.type) {
     case "HYDRATE":
       return { ...state, ...action.state, hydrated: true };
+    case "SET_IMPORTING":
+      return { ...state, importing: action.importing };
+    case "SET_SOURCES":
+      // Discard derived copies when a file is removed or its authority changes.
+      return {
+        ...state,
+        sources: action.sources,
+        result: null,
+        activeReq: null,
+        checklistDone: {},
+        replyAnswers: {},
+        snapshot: null,
+        acceptance: [],
+        workPack: null,
+        protectCompare: null,
+        protectBaseline:
+          state.protectBaseline === state.result?.original_request
+            ? ""
+            : state.protectBaseline,
+        error: null,
+      };
     case "SET_REQUEST": {
       const request = action.request;
-      const diverged = isAnalysisStale({ request, result: state.result });
+      const diverged = isAnalysisStale({
+        request,
+        sources: state.sources,
+        result: state.result,
+      });
       if (!diverged) {
         return { ...state, request };
       }
@@ -147,10 +182,21 @@ export function reducer(state: WorkspaceState, action: Action): WorkspaceState {
       return { ...state, error: action.error };
     case "SET_TOAST":
       return { ...state, toast: action.toast };
-    case "SET_RESULT":
+    case "SET_RESULT": {
+      // Re-running extraction against identical evidence should not undo
+      // client decisions. Changed sources and adopted comparisons start fresh.
+      const answers = state.result?.commercial_answers;
+      const result =
+        action.refresh &&
+        action.result &&
+        answers &&
+        !isAnalysisStale(state) &&
+        !isAnalysisStale({ ...state, result: action.result })
+          ? withCommercial({ ...action.result, commercial_answers: answers })
+          : action.result;
       return {
         ...state,
-        result: action.result,
+        result,
         activeReq: null,
         // Follow the analysed request until the user customises the comparison.
         protectBaseline:
@@ -167,6 +213,20 @@ export function reducer(state: WorkspaceState, action: Action): WorkspaceState {
         protectCompare: null,
         replyAnswers: action.preserveReplies ? state.replyAnswers : {},
       };
+    }
+    case "SET_COMMERCIAL": {
+      if (!state.result) return state;
+      const { commercial, commercial_answers } = action.result;
+      // These answers leave the confirmed project ledger and its signature intact.
+      const replyAnswers = { ...state.replyAnswers };
+      for (const item of commercial.items)
+        if (!item.question) delete replyAnswers[item.question_id];
+      return {
+        ...state,
+        result: { ...state.result, commercial, commercial_answers },
+        replyAnswers,
+      };
+    }
     case "SET_ACTIVE_REQ":
       return { ...state, activeReq: action.req };
     case "SET_PROTECT_BASELINE":
@@ -258,6 +318,29 @@ export function parseStageParam(raw: string | null): WorkspaceStage {
 export function isAnalysisStale({
   request,
   result,
-}: Pick<WorkspaceState, "request" | "result">): boolean {
-  return result !== null && request.trim() !== result.original_request;
+  sources = [],
+}: Pick<WorkspaceState, "request" | "result"> & {
+  sources?: EvidenceFile[];
+}): boolean {
+  if (!result) return false;
+  const { text, pages } = assembleEvidence(request, sources);
+  const saved = result.source_pages?.filter((p) => p.kind !== "reply") ?? [];
+  return (
+    text !== result.original_request ||
+    pages.length !== saved.length ||
+    pages.some((p, i) => {
+      const s = saved[i];
+      return (
+        p.start !== s.start ||
+        p.end !== s.end ||
+        p.source_id !== s.source_id ||
+        p.name !== s.name ||
+        p.kind !== s.kind ||
+        p.page !== s.page ||
+        p.revision !== s.revision ||
+        p.ocr_start !== s.ocr_start ||
+        p.confidence !== s.confidence
+      );
+    })
+  );
 }

@@ -8,6 +8,12 @@ import type {
   ClarificationQuestion,
   Requirement,
 } from "@/core/domain";
+import {
+  checkCommercialAnswer,
+  withCommercial,
+} from "@/core/commercial/evaluate";
+import { reconcileEvidence } from "@/core/evidence/reconcile";
+import { conflictFamily, hasHedge } from "@/core/semantic";
 import { optimizeClarifications } from "@/core/clarification/optimize";
 import { buildDependencyGraph } from "@/core/dependencies/graph";
 import { analyzeRequest } from "@/core/pipeline/analyze";
@@ -49,10 +55,12 @@ function findQuestion(
 }
 
 function looksLikeBudgetOnly(answer: string): boolean {
-  return /\$|\b(usd|inr|eur|gbp|budget|dollar|rupee)\b/i.test(answer) &&
+  return (
+    /\$|\b(usd|inr|eur|gbp|budget|dollar|rupee)\b/i.test(answer) &&
     !/\b(by|before|after|until|within|deadline|launch|deliver|january|february|march|april|may|june|july|august|september|october|november|december|week|day|month)\b/i.test(
       answer,
-    );
+    )
+  );
 }
 
 function isTypeCompatible(
@@ -67,13 +75,43 @@ function isTypeCompatible(
     );
   }
   if (question.category === "budget") {
-    return /\$|\d/.test(a) ||
-      /\b(usd|inr|eur|gbp|dollar|rupee|budget)\b/i.test(a);
+    return (
+      /\$|\d/.test(a) || /\b(usd|inr|eur|gbp|dollar|rupee|budget)\b/i.test(a)
+    );
   }
   if (question.category === "pages") {
     return /\d/.test(a);
   }
   return answer.trim().length >= 3;
+}
+
+/** A direct answer can settle one disputed value, never the whole reply page. */
+function decisionOffset(text: string, family: string) {
+  if (hasHedge(text) || /\?|\b(?:or|either|undecided|tbc)\b/i.test(text))
+    return null;
+  const { requirements } = reconcileEvidence(
+    text,
+    [
+      {
+        kind: "reply",
+        name: "Client replies",
+        source_id: "reply",
+        page: 1,
+        start: 0,
+        end: text.length,
+      },
+    ],
+    [],
+  );
+  const matches = requirements.filter(
+    (row) => conflictFamily(row.claim_key) === family,
+  );
+  if (
+    matches.length !== 1 ||
+    !["confirmed", "excluded"].includes(matches[0].status)
+  )
+    return null;
+  return matches[0].source_start;
 }
 
 /**
@@ -85,8 +123,31 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
   const applied: ApplyReplyResult["applied"] = [];
 
   const acceptedLines: string[] = [];
+  const bound: { start: number; family: string }[] = [];
+  let position = 0;
+  const commercialAnswers = { ...input.analysis.commercial_answers };
+  let commercialChanged = false;
 
   for (const ans of input.answers) {
+    const term = input.analysis.commercial.items.find(
+      (item) => item.question && item.question_id === ans.question_id,
+    );
+    if (term) {
+      const answer = ans.answer_text.trim();
+      const ok = Boolean(checkCommercialAnswer(term.id, answer));
+      if (ok) {
+        commercialAnswers[term.id] = answer;
+        commercialChanged = true;
+      }
+      applied.push({
+        question_id: ans.question_id,
+        ok,
+        reason: ok
+          ? "Commercial answer recorded"
+          : term.title + " needs a specific decision.",
+      });
+      continue;
+    }
     const q = findQuestion(input.analysis, ans.question_id);
     if (!q) {
       applied.push({
@@ -122,7 +183,34 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
       continue;
     }
 
-    acceptedLines.push(`Client clarification (${q.id}): ${text}`);
+    const prefix = `Client clarification (${q.id}): `;
+    const dispute =
+      input.analysis.source_pages &&
+      input.analysis.conflicts.find(
+        (c) =>
+          c.sides.length === q.related_requirement_ids.length &&
+          c.sides.every((side) =>
+            q.related_requirement_ids.includes(side.requirement_id),
+          ),
+      );
+    if (dispute) {
+      const start = decisionOffset(text, dispute.family);
+      if (start == null) {
+        applied.push({
+          question_id: q.id,
+          ok: false,
+          reason:
+            "State one clear decision, including the disputed item and its value.",
+        });
+        continue;
+      }
+      bound.push({
+        start: position + prefix.length + start,
+        family: dispute.family,
+      });
+    }
+    acceptedLines.push(prefix + text);
+    position += prefix.length + text.length + 1;
     applied.push({
       question_id: ans.question_id,
       ok: true,
@@ -134,19 +222,54 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
     input.reply_text?.trim() ||
     (acceptedLines.length ? acceptedLines.join("\n") : "");
 
+  const next = commercialChanged
+    ? { ...input.analysis, commercial_answers: commercialAnswers }
+    : input.analysis;
   if (!replyBlock) {
     return {
-      analysis: input.analysis,
+      analysis: commercialChanged ? withCommercial(next) : input.analysis,
       applied,
       readiness_before,
       readiness_after: readiness_before,
     };
   }
 
-  const replyEvidence = [input.analysis.reply_evidence, replyBlock].filter(Boolean).join("\n");
-  const combined = evidenceCorpus({ ...input.analysis, reply_evidence: replyEvidence });
+  const replyEvidence = [input.analysis.reply_evidence, replyBlock]
+    .filter(Boolean)
+    .join("\n");
+  const combined = evidenceCorpus({
+    ...input.analysis,
+    reply_evidence: replyEvidence,
+  });
 
+  const replyStart =
+    input.analysis.original_request.length + REPLY_SEPARATOR.length;
+  const sourcePages = input.analysis.source_pages?.filter(
+    (page) => page.kind !== "reply",
+  );
+  const previousDecisions =
+    input.analysis.source_pages?.find((page) => page.kind === "reply")
+      ?.decisions ?? [];
+  const decisions = input.reply_text?.trim()
+    ? previousDecisions
+    : [
+        ...previousDecisions,
+        ...bound.map((d) => ({
+          ...d,
+          start: combined.length - replyBlock.length + d.start,
+        })),
+      ];
+  sourcePages?.push({
+    source_id: "reply",
+    kind: "reply",
+    name: "Client replies",
+    ...(decisions.length ? { decisions } : {}),
+    page: 1,
+    start: replyStart,
+    end: combined.length,
+  });
   const reanalysed = analyzeRequest(combined, {
+    sourcePages,
     mode: "rules-only",
     azureAttempted: false,
     azureOk: false,
@@ -154,7 +277,6 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
   });
 
   // Tag newly confirmed items whose quote lives in the reply section as client_reply
-  const replyStart = input.analysis.original_request.length + REPLY_SEPARATOR.length;
   for (const r of reanalysed.requirements) {
     if (
       r.source_start != null &&
@@ -178,11 +300,12 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
   // Keep the original request immutable — replies are evidence, not a rewrite.
   // Persist reply_evidence so Evidence pane offsets stay valid for client_reply.
   return {
-    analysis: {
+    analysis: withCommercial({
       ...reanalysed,
+      commercial_answers: next.commercial_answers,
       original_request: input.analysis.original_request,
       reply_evidence: replyEvidence,
-    },
+    }),
     applied,
     readiness_before,
     readiness_after,

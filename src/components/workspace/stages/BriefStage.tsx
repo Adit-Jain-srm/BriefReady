@@ -7,16 +7,23 @@ import { FeedbackButton } from "@/components/FeedbackButton";
 import { DownloadSimple, CheckCircle, X } from "@phosphor-icons/react";
 import { buildAcceptanceCriteria } from "@/core/acceptance/build";
 import { buildWorkPack } from "@/core/work-pack/build";
+import {
+  commercialAppendix,
+  commercialHeading,
+  openTerms,
+} from "@/core/commercial/summary";
+import { evidenceAppendix } from "@/core/evidence/citations";
 import { briefToPlainText } from "@/lib/engine";
 import { CopyButton } from "@/components/CopyButton";
 import { downloadBlob } from "@/lib/download";
 import { sfxConfirm } from "@/lib/sfx";
 import { cn } from "@/lib/utils";
 import { requirementStatusTone, statusToneClass } from "../statusStyles";
+import { TermQuotes } from "../CommercialRadar";
 import { WorkPackPanel } from "../WorkPackPanel";
 import { useWorkspace } from "../WorkspaceStore";
 
-export function BriefStage() {
+export function BriefStage({ onResolve }: { onResolve: (id: string) => void }) {
   const { state, dispatch } = useWorkspace();
   const { result, checklistDone, acceptance, workPack, snapshot } = state;
   const [exporting, setExporting] = useState<string | null>(null);
@@ -44,7 +51,10 @@ export function BriefStage() {
     );
   }
 
-  const briefText = briefToPlainText(result.original_request, result.brief);
+  const briefText =
+    briefToPlainText(result.original_request, result.brief) +
+    commercialAppendix(result.commercial) +
+    evidenceAppendix(result);
   const criteria =
     acceptance.length > 0 ? acceptance : buildAcceptanceCriteria(result);
   const pack = workPack ?? buildWorkPack(result);
@@ -161,6 +171,53 @@ export function BriefStage() {
         <CopyButton text={briefText} label="Copy brief" />
       </div>
 
+      <details className="border-l-2 border-brand bg-surface px-4 py-2">
+        <summary className="py-2 font-semibold">
+          {commercialHeading(result.commercial)}
+        </summary>
+        <p className="py-1 text-sm text-muted">
+          Included in the copied brief and downloads. Review these terms
+          separately from confirmed scope.
+        </p>
+        <ul className="divide-y divide-line text-sm [overflow-wrap:anywhere]">
+          {result.commercial.items.map((term) => (
+            <li className="space-y-1 py-3" key={term.id}>
+              <div className="flex items-center justify-between gap-2">
+                <strong>{term.title}</strong>
+                <span className="font-mono text-xs text-muted">
+                  {term.question && "P" + term.priority + " · "}
+                  {term.status}
+                </span>
+              </div>
+              {term.caution && <p className="font-medium">{term.caution}</p>}
+              <TermQuotes term={term} />
+              {term.question && (
+                <>
+                  <p className="text-muted">{term.impact}</p>
+                  <button
+                    className="min-h-11 text-left text-brand underline decoration-brand/40 underline-offset-4 hover:decoration-brand"
+                    type="button"
+                    onClick={() => onResolve(term.question_id)}
+                  >
+                    {term.question}
+                  </button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+        {result.commercial.open > 0 && (
+          <button
+            type="button"
+            className="min-h-11 text-sm font-semibold text-brand underline"
+            onClick={() =>
+              onResolve(openTerms(result.commercial)[0].question_id)
+            }
+          >
+            Resolve commercial terms
+          </button>
+        )}
+      </details>
       <nav
         aria-label="Brief sections"
         className="flex flex-wrap items-center gap-x-5 border-y border-line"

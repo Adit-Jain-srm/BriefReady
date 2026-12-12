@@ -2,7 +2,7 @@
 
 **From vague requests to verified expectations.**
 
-Project scope clarification for freelancers and small teams. Paste a client request → extract evidence-linked requirements → surface gaps, conflicts, and questions → edit and copy a brief. Assumptions never become Confirmed without verbatim source evidence.
+Project scope clarification for freelancers and small teams. Add a client message, proposal or screenshot to find requirements, resolve conflicting instructions and prepare an evidence-linked brief. Assumptions never become Confirmed without verbatim source evidence.
 
 ```
 Azure proposes → verification engine decides → user retains final control
@@ -33,6 +33,45 @@ flowchart LR
 | `tests/` | Firewall, API contracts, eval gate |
 
 ---
+
+## Working with multiple sources
+
+Choose **Add files** on the landing page or in **Analyse**. You can combine pasted text with up to eight PDF, DOCX, PNG, JPEG or WebP files. Open a file to inspect the text before analysing. Place files in chronological order with **Move earlier**. Pasted text appears first.
+
+- The browser extracts text with PDF.js and reads the main document in DOCX archives. Page numbers in Word follow explicit or saved layout breaks. A document without breaks appears as one continuous page.
+- English OCR runs locally for screenshots and scanned PDF pages. Check the extracted wording, especially amounts and dates. A confidence score below 65 keeps OCR claims unclear. On a mixed PDF page, the scanned region and the selectable text are assessed separately. OCR reads text, so purely visual designs need a description.
+- Original files stay on the device. BriefReady sends extracted text and source metadata to the analysis API. The configured proposal provider receives redacted text. The browser saves the draft with extracted passages. **Clear** removes it.
+- Limits are 12 MB per file, 60 pages and 60,000 characters combined, including up to 20,000 pasted characters. The app reports unreadable pages and oversized inputs.
+
+Select a ledger row to open its highlighted passage. **Matching excerpts** switches among supporting sources. **Browse all sources** shows the complete extracted pages. Open **Resolve** to compare contradictory excerpts.
+
+For example, if the PDF says “Budget $5,000” and the screenshot says “Budget $7,500”, the two figures stay unclear. “Revised budget $7,500” supersedes the earlier figure. Mark **Revision of earlier sources** when a document explicitly replaces prior decisions. An ordinary later attachment has no automatic priority. Superseded entries remain available for review and appear in the evidence appendix. They do not enter confirmed scope or its fingerprint.
+
+Answer a conflict in **Resolve** with a specific statement such as “Launch by June 20.” The decision applies to the disputed item and keeps the earlier evidence available. **Protect** uses the reviewed file ledger while the baseline is unchanged. Confirming adoption of a new text version replaces the attached sources and resets the snapshot and answers.
+
+The development and production build scripts prepare local worker assets in `public/intake/`. Use `npm run dev` or `npm run build` so these assets are present.
+
+### Verify the intake workflow
+
+Run `npm run build` and then `npm run verify:intake`. The check starts a local production server on port 4193 and uses installed Chrome. Set `CHROME_PATH` to use another Chromium executable. The default run uses the rules engine at desktop and phone viewport sizes. To exercise the configured model, run `npm run verify:intake -- --live`. This sends synthetic request text to the configured provider, may incur usage charges and fails if the provider falls back to rules.
+
+The browser imports a two-page proposal, a two-page Word document, a screenshot and two PDF pages with selectable headers and scans. It checks page and quote offsets, opens each contact-form citation, reloads the draft, inspects disagreements, reads all three exported formats and verifies the scope fingerprint. It then applies a deposit and deadline together, reloads again and checks that the unrelated dashboard dispute stays open. The rules-only run also checks cancellation and adoption of a replacement draft in Protect. Inspect the synthetic inputs, ledger, screenshots, downloads and signed scope in `test-results/intake/`. These files are ignored by Git.
+
+Run `npm test -- tests/intake` for edge cases including a line-wrapped negation, ambiguous revisions, malformed Word documents, low OCR confidence and replies.
+
+## Commercial safeguards and agreement readiness
+
+After analysis, select a term in the **Commercial risk radar**. Each term shows the available wording, source, potential impact and a question when a decision remains open. The review covers payment timing, deposits, milestones, revision limits, IP ownership, licensing, cancellation, handover and ongoing maintenance.
+
+- **Missing** means no relevant wording was found. **Unclear** covers partial, tentative or low-confidence evidence. **Conflict** flags incompatible values such as two deposit percentages.
+- **Review** calls attention to explicit exposure, including no deposit or unlimited revisions. A specific client answer can confirm the decision while keeping the caution visible.
+- **Stated** means the rules found a concrete decision. Check the original wording before relying on it. This tool cannot establish agreement or legal enforceability.
+
+P1 questions come first. Conflicts and explicit exposure take precedence within that group. Project context raises priorities, for example when stock assets make licensing especially relevant. Choose **Answer in Resolve** to record a decision. Short answers such as “Two rounds” stay attached to their question. **Copy commercial questions** copies all open questions in order. **Compose client message** includes up to three commercial questions alongside the project questions, with a checkbox to omit the commercial questions.
+
+The copied brief and all three downloads include a separate commercial review. Commercial answers leave project readiness, the delivery plan and the confirmed-scope fingerprint unchanged. Reports are derived from saved evidence when drafts reopen. Detection uses English rules, so unusual wording and complex exceptions may need manual review.
+
+Run `npm test -- tests/commercial` for the decision rules and workflow checks. After `npm run build`, run `npm run verify:commercial` with Chrome installed. The desktop and mobile checks exercise a conflicting deposit, partial answers, reloading, message composition and all three downloads. Screenshots and parsed downloads are under `test-results/commercial/`. The optional `-- --live` flag sends a synthetic request to the configured provider and may incur usage charges.
 
 ## Analysis pipeline
 
@@ -129,6 +168,9 @@ tests/        core · api · usecases · workspace · storage
 | Brief editing, work packs and signing | [Brief stage](src/components/workspace/stages/BriefStage.tsx) · [Work pack](src/components/workspace/WorkPackPanel.tsx) · [Scope fingerprint](src/components/workspace/ScopeFingerprint.tsx) |
 | Theme, motion and responsive layouts | [Shared tokens](src/app/globals.css) · [Landing](src/app/styles/landing.css) · [Workspace](src/app/styles/workspace.css) |
 | Verification and follow-up evidence | [Analysis pipeline](src/core/pipeline/analyze.ts) · [Evidence corpus](src/core/evidence/corpus.ts) |
+| Commercial safeguards | [Decision rules](src/core/commercial/recognize.ts) · [Risk evaluation](src/core/commercial/evaluate.ts) · [Priority and questions](src/core/commercial/terms.ts) · [Radar](src/components/workspace/CommercialRadar.tsx) |
+| File extraction and OCR | [Intake UI](src/components/SourceIntake.tsx) · [File readers](src/lib/intake/extract.ts) · [Worker assets](scripts/prepare-intake.mjs) |
+| Document provenance and decisions | [Page coordinates](src/core/evidence/sources.ts) · [Reconciliation](src/core/evidence/reconcile.ts) · [Citations](src/core/evidence/citations.ts) |
 | API input handling and streaming | [Request reader](src/server/http/read-json.ts) · [Streaming use case](src/server/usecases/analyze-stream.ts) |
 | Document downloads | [Export use case](src/server/usecases/export.ts) · [PDF renderer](src/server/export/pdf.ts) · [DOCX renderer](src/server/export/docx.ts) |
 
