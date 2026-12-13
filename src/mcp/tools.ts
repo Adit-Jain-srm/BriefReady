@@ -86,7 +86,10 @@ export function projectResult(
           })),
       };
     case "briefready_compare": {
-      const next = analyzeRequest(text.parse(revised));
+      const request = text.parse(revised);
+      // Flattening unchanged files would lose revision order, OCR and replies.
+      const next =
+        request === result.original_request ? result : analyzeRequest(request);
       const report = compareAnalyses(result, next);
       return {
         summary: report.summary,

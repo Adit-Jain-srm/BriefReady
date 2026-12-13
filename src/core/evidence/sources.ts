@@ -133,10 +133,12 @@ export function assembleEvidence(request: string, files: EvidenceFile[] = []) {
 // Keep the original offsets when a PDF or OCR line break splits a phrase.
 // Never join across a page, a message boundary or an independent list item.
 export function joinWrappedLines(text: string) {
-  return text.replace(
-    /\b(no|without|not|excluding|exclude|include|remove|by|within|revised|updated|contact(?=\nforms?\b)|admin(?=\ndashboard\b)|landing(?=\npage\b)|payment(?=\ngateway\b))\n(?=\S)/gi,
-    "$1 ",
-  );
+  return text
+    .replace(/(\d)\n(?=to\s+\w)/gi, "$1 ")
+    .replace(
+      /\b(no|without|not|excluding|exclude|include|remove|by|within|revised|updated|contact(?=\nforms?\b)|admin(?=\ndashboard\b)|landing(?=\npage\b)|payment(?=\ngateway\b))\n(?=\S)/gi,
+      "$1 ",
+    );
 }
 
 // Both regions share one physical page and coordinate system. Recognition

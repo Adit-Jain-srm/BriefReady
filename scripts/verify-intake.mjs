@@ -505,6 +505,34 @@ async function exercise(browser, mobile) {
     "Combined reply and reload verified. Deposit 35%, deadline June 20, dashboard still open.",
   );
   if (!live) {
+    await stage(/Analyse/).click();
+    await page
+      .getByText(/Edit request/)
+      .first()
+      .click();
+    const analysisResponse = page.waitForResponse((r) =>
+      r.url().endsWith("/api/analyze/stream"),
+    );
+    await btn("Analyse request").click();
+    assert((await analysisResponse).ok());
+    await page.locator("#ledger-title").waitFor();
+    await page.waitForFunction(
+      (stamp) =>
+        JSON.parse(localStorage.getItem("briefready:draft:v2")).result.meta
+          .analysed_at !== stamp,
+      resolved.result.meta.analysed_at,
+    );
+    const refreshed = await draft();
+    assert.equal(
+      refreshed.result.reply_evidence,
+      resolved.result.reply_evidence,
+    );
+    assert.equal(refreshed.result.commercial_answers.deposit, "35%");
+    assert.deepEqual(
+      refreshed.result.conflicts.map((c) => c.family),
+      ["feature:dashboard"],
+    );
+    console.log("Re-analysis preserved the bound deadline answer and deposit.");
     await stage(/Protect/).click();
     const revision = "Build a website with a contact form. Budget is $7500.";
     await page.getByLabel("Revised", { exact: true }).fill(revision);

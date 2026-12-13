@@ -223,7 +223,7 @@ export function ProtectStage() {
         </div>
       )}
 
-      {protectCompare && !protectCompare.revised.source_pages && (
+      {protectCompare && !protectCompare.revised.source_pages && !protectCompare.revised.reply_evidence && (
         <button
           type="button"
           className="min-h-11 self-start border border-line px-4 text-sm"

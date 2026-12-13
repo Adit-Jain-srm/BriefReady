@@ -70,7 +70,9 @@ Azure can attempt to repair unverifiable quotes before merge. **Recover unused c
 | [Commercial review](../src/core/commercial/evaluate.ts) | Recomputed from the evidence and term-specific answers. Open questions come first, then priority, then conflicts and review flags within the same priority. |
 | [Brief](../src/core/artifacts/brief.ts) | Confirmed work and labelled exclusions populate sections. An open conflict blocks its section. Acceptance suggestions and manual edits remain distinct from source claims. |
 | [Fingerprint](../src/core/snapshot/canonicalize.ts) | SHA-256 over sorted confirmed rows using claim key, category, title, polarity, source quote and intent. IDs, timestamps, offsets, edits to brief prose and commercial answers are outside the hash. |
-| [Comparison](../src/server/usecases/compare.ts) | A reviewed file baseline preserves the source history. Revised text is analysed before the claim-level diff and impact assessment. On a provider mismatch, the comparison uses rules to limit artificial drift while retaining reply evidence. |
+| [Comparison](../src/server/usecases/compare.ts) | A reviewed baseline carries file history or applied replies, including replies to pasted text. An identical revision reuses reviewed evidence. Changed text goes through analysis before the claim-level diff and impact assessment. A provider mismatch triggers a rules comparison to limit artificial drift. |
+
+When the user retries unchanged evidence, the [workspace](../src/components/workspace/workspace-state.ts) checks that the result retains the submitted replies, restores commercial answers and maps provisional choices back to matching alternatives. An unchanged ledger keeps edited sections, tasks and the fingerprint. [Rebuilding criteria](../src/server/usecases/acceptance.ts) preserves a decision only while its supporting evidence still matches. **Reopen** returns a reviewed criterion to proposed status.
 
 ## Project navigation and storage
 

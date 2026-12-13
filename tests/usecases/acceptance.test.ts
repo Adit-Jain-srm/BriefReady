@@ -3,6 +3,20 @@ import { analyzeRequest } from "@/core";
 import { runAcceptance } from "@/server/usecases/acceptance";
 
 describe("acceptance use-case", () => {
+  it("keeps reviewed criteria on rebuild and never transfers a decision by id alone", () => {
+    const analysis = analyzeRequest("Build a website with a contact form.");
+    const first = runAcceptance({ analysis, action: "confirm" });
+    if (!first.ok) throw Error(first.error);
+    const prior = first.criteria;
+    const rebuilt = runAcceptance({ analysis, criteria: prior });
+    expect(rebuilt).toEqual(first);
+    const different = analyzeRequest("Build a mobile app with a dashboard.");
+    const replaced = runAcceptance({ analysis: different, criteria: prior });
+    if (!replaced.ok) throw Error(replaced.error);
+    expect(replaced.criteria.length).toBeGreaterThan(0);
+    expect(replaced.criteria.every((c) => c.status === "proposed")).toBe(true);
+  });
+
   it("builds and selectively confirms evidence-backed criteria", () => {
     const analysis = analyzeRequest(
       "Build a website with a contact form and an admin dashboard.",
@@ -23,8 +37,7 @@ describe("acceptance use-case", () => {
     expect(confirmed.ok).toBe(true);
     if (!confirmed.ok) return;
     expect(
-      confirmed.criteria.find((criterion) => criterion.id === selected)
-        ?.status,
+      confirmed.criteria.find((criterion) => criterion.id === selected)?.status,
     ).toBe("confirmed");
     expect(
       confirmed.criteria
@@ -61,12 +74,12 @@ describe("acceptance use-case", () => {
     });
     expect(withSecond.ok).toBe(true);
     if (!withSecond.ok) return;
-    expect(
-      withSecond.criteria.find((c) => c.id === first.id)?.status,
-    ).toBe("confirmed");
-    expect(
-      withSecond.criteria.find((c) => c.id === second.id)?.status,
-    ).toBe("confirmed");
+    expect(withSecond.criteria.find((c) => c.id === first.id)?.status).toBe(
+      "confirmed",
+    );
+    expect(withSecond.criteria.find((c) => c.id === second.id)?.status).toBe(
+      "confirmed",
+    );
   });
 
   it("rejects every criterion when reject has no id filter", () => {

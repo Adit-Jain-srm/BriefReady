@@ -40,24 +40,29 @@ export function runAcceptance(body: unknown): AcceptanceUseCaseResult {
   const seeded = buildAcceptanceCriteria(
     sanitizeClientAnalysis(parsed.data.analysis),
   );
-  if (parsed.data.action === "build") {
-    return { ok: true, criteria: seeded };
-  }
-
   const byId = new Map(seeded.map((c) => [c.id, c]));
-  // Preserve statuses from client-supplied criteria when ids still exist
+  // Generated IDs are positional and may recur for a different scope.
   for (const prior of parsed.data.criteria ?? []) {
     const base = byId.get(prior.id);
-    if (!base) continue;
+    if (
+      !base ||
+      base.title !== prior.title ||
+      base.requirement_ids[0] !== prior.requirement_ids[0] ||
+      base.evidence_quotes[0] !== prior.evidence_quotes[0]
+    )
+      continue;
     byId.set(prior.id, { ...base, status: prior.status });
   }
   const criteria = [...byId.values()];
+  if (parsed.data.action === "build") return { ok: true, criteria };
 
   const selectedIds = new Set(
     parsed.data.ids ?? criteria.map((criterion) => criterion.id),
   );
   const status =
-    parsed.data.action === "confirm" ? ("confirmed" as const) : ("rejected" as const);
+    parsed.data.action === "confirm"
+      ? ("confirmed" as const)
+      : ("rejected" as const);
 
   return {
     ok: true,

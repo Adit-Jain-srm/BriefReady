@@ -4,6 +4,8 @@ BriefReady turns client messages, proposals and screenshots into an editable pro
 
 **[Open BriefReady](https://briefready-tan.vercel.app)** · [Browser projects](https://briefready-tan.vercel.app/projects) · [Download sample files](docs/demo/briefready-sources.zip) · [MCP documentation](https://briefready-mcp.mintlify.site/)
 
+**[Final product report (PDF)](docs/BriefReady_aditjain2005_Final_Product.pdf)** · [Features, architecture, testing and roadmap](docs/FINAL_SUBMISSION.md) · [Judge walkthrough](docs/JUDGE_WALKTHROUGH.md)
+
 [Workflow](#from-request-to-handoff) · [Inputs and privacy](#inputs-and-privacy) · [Run locally](#run-locally) · [Connect an assistant](#connect-an-assistant) · [Repository map](#architecture-and-repository-map) · [Verification](#verify-the-build)
 
 ## Review a sample project
@@ -31,7 +33,7 @@ To simulate a client reply, select **Deposit → Answer in Resolve**, enter `35%
 | --- | --- | --- |
 | **Analyse** | Inspect source excerpts, page references, OCR confidence, missing details and contradictions. | Requirement ledger, project readiness score and commercial risks |
 | **Resolve** | Review prioritised questions, compose a client message and record replies. | Updated decisions and outstanding questions |
-| **Brief** | Edit sections, review proposed acceptance criteria and generate tasks from confirmed work. | Brief in PDF, DOCX or TXT and a Markdown work pack with requirement IDs and quotes |
+| **Brief** | Edit sections, confirm, reject or reopen acceptance criteria and generate tasks from confirmed work. | Brief in PDF, DOCX or TXT and a Markdown work pack with requirement IDs and quotes |
 | **Protect** | Record a SHA-256 fingerprint of confirmed scope and compare a revised request before deciding whether to adopt it. | Change report with affected requirements and estimated impact |
 
 ### Interpreting the results
@@ -71,7 +73,7 @@ The browser reads the original files. The analysis API receives extracted text, 
 
 The public site uses browser storage. To keep a named copy, open **Projects**, enter a name, select **Copy my browser draft** and choose **Create project**. The copy and guest draft are independent.
 
-> **Preserve your decisions.** Save edits before navigating away. Reanalysing the same files can reopen questions you already resolved. Export a copy before rerunning analysis, clearing site data or closing a private session.
+> **Keep a copy.** Reanalysing unchanged sources preserves applied replies. Changing the evidence can require a fresh review. Save named projects before leaving and export your brief before clearing browser data or closing a private session.
 
 ## Run locally
 
@@ -165,12 +167,13 @@ After building, run the browser checks one at a time. They use port `4193` and r
 | `npm run verify:navigation` | Desktop and mobile navigation, browser storage and stale project edits |
 | `npm run verify:intake` | File extraction, OCR, citations, replies, comparisons and exports |
 | `npm run verify:commercial` | Risk questions, recorded answers, persistence and exported terms |
+| `npm run verify:reliability` | Invalid requests and files, retry after rejection, repeated actions, reopened decisions and reloads |
 | `npm run verify:projects` | Private project ownership, scope approval and MCP access. Configure Clerk development keys before building. This check creates and removes two test accounts. |
 
 ## Further reading
 
 - [Product guide](PRODUCT.md) and [worked example](docs/JUDGE_WALKTHROUGH.md)
-- [Implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf), [submission narrative](docs/SUBMISSION_NARRATIVE.md) and [verification record](docs/PROGRESS.md)
+- [Verification record](docs/PROGRESS.md) and [earlier implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf)
 - [Design system](DESIGN.md), [interaction design](docs/MOTION_THESIS.md) and [research notes](docs/RESEARCH_SYNTHESIS.md)
 
 Built by Adit Jain for CodeCrafters India 2026 with AI assistance in design and implementation.

@@ -53,6 +53,9 @@ const evidenceKey = (r: Requirement) =>
     r.intent,
     r.source_start,
     r.source_end,
+    // Each excerpt must be associated with this claim on replay. The schema
+    // already checks its coordinates, but a real quote can belong to another row.
+    r.evidence_spans?.map(({ start, end, quote }) => [start, end, quote]),
   ]);
 
 // A real substring alone cannot justify a different deliverable. Replay the
@@ -79,6 +82,11 @@ export function verifiedDraft(draft: DraftV2): DraftV2 | null {
   const corpus = evidenceCorpus(result);
   if (!result.source_pages && corpus.length > MAX_REQUEST_CHARS) return null;
   const replay = analyzeRequest(corpus, { sourcePages: result.source_pages });
+  const corroborated = new Set(
+    replay.requirements
+      .filter((r) => (r.evidence_spans?.length ?? 0) > 1)
+      .map(evidenceKey),
+  );
   const supported = new Set(
     replay.requirements
       .filter((r) => r.status === "confirmed")
@@ -92,6 +100,11 @@ export function verifiedDraft(draft: DraftV2): DraftV2 | null {
     return null;
   for (const [index, row] of result.requirements.entries()) {
     const { source_start: start, source_end: end, source_quote: quote } = row;
+    if (
+      (row.evidence_spans?.length ?? 0) > 1 &&
+      !corroborated.has(evidenceKey(row))
+    )
+      return null;
     if (row.status === "missing") {
       if (quote || start !== null || end !== null) return null;
     } else if (

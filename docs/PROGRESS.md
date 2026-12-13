@@ -1,6 +1,6 @@
 # Implementation and verification record
 
-**Connected workspaces release** · 13 December 2026 · [Live app](https://briefready-tan.vercel.app)
+**Final release** · 13 December 2026 · [Live app](https://briefready-tan.vercel.app)
 
 ## What changed
 
@@ -13,7 +13,7 @@
 | [December 13 build](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) | Document and image intake, source reconciliation, commercial safeguards and browser verification. |
 | Connected workspaces | Five read-only MCP tools, private projects with Clerk and libSQL, explicit save confirmation and revocable access to one saved version. |
 
-The [current implementation brief](BriefReady_aditjain2005_Implementation.pdf) covers the later work as well as the original build. It is a separate record from the earlier Round 2 submission. The [developer guide](../developer/index.mdx) covers the MCP client. The [public library](https://briefready-tan.vercel.app/projects) uses browser storage. Clerk sign-in and project grants run on the configured local server.
+The [final report](BriefReady_aditjain2005_Final_Product.pdf) and [submission guide](FINAL_SUBMISSION.md) cover the three Round 2 commitments and the reliability fixes. The [developer guide](../developer/index.mdx) covers the MCP client. The [public library](https://briefready-tan.vercel.app/projects) uses browser storage. Clerk sign-in and project grants run on the configured local server.
 
 ## Reproduce the checks
 
@@ -31,7 +31,7 @@ npm run build
 
 | Check | Observed result at the reviewed build |
 | --- | --- |
-| [Vitest suites](../tests) | 263 tests passed across 44 files. |
+| [Vitest suites](../tests) | 299 tests passed across 46 files. |
 | [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
 | Static checks and production build | Type checking, lint and the Next.js production build passed. |
 | [MCP stdio](../scripts/verify-mcp.mjs) | An SDK client discovered five tools and checked their read-only annotations, excerpts, risk, comparison, tasks and input errors. |
@@ -44,15 +44,18 @@ Run these **sequentially** after the production build. Each starts and stops a l
 npm run verify:navigation
 npm run verify:intake
 npm run verify:commercial
+npm run verify:reliability
 ```
 
 | Scenario | Observed result |
 | --- | --- |
 | [Project navigation](../scripts/verify-navigation.mjs) | The homepage and workspace exposed both links. The previous project URL preserved its ID and stage. Copies, blank projects, edits and deletes survived navigation without changing the original guest draft. |
 | Browser storage | An older tab could not overwrite a more recent revision. A separate profile could not open the bookmarked project. Cancelling preserved a blank project and approval saved the analysed request. |
-| [File intake](../scripts/verify-intake.mjs) | Four files produced seven source locations. Three excerpts supported the contact form. The newer budget superseded $5,000. The conflicting dates and dashboard stayed outside the initial fingerprint. |
-| Replies and comparison | A 35% deposit and June 20 deadline persisted after reload. The dashboard dispute stayed open. Cancelling adoption retained the files. Confirming replacement cleared the attachments. |
+| [File intake](../scripts/verify-intake.mjs) | Four files produced seven source locations and 14 verified excerpts. Three excerpts supported the contact form. The newer budget superseded $5,000. The conflicting dates and dashboard stayed outside the initial fingerprint. |
+| Replies and comparison | A 35% deposit and June 20 deadline persisted after reload and reanalysis. The dashboard dispute stayed open. Cancelling adoption retained the files. Confirming replacement cleared the attachments. |
 | [Commercial review](../scripts/verify-commercial.mjs) | The separate paste-only case went from five open terms to four after the deposit answer. A tentative cancellation stayed open. Specific answers brought all nine terms to Stated. |
+| [Invalid input and recovery](../scripts/verify-reliability.mjs) | Empty and oversized text, empty PDF, malformed DOCX and nine attachments were rejected. A simulated HTTP 429 preserved the request for retry. Rebuilding criteria retained a confirmation. Reopening, rejecting and reloading preserved the new decision. |
+| Unsaved edits | Browser Back prompted before leaving changed projects, including a newly created project. |
 | Downloads | The checks parsed TXT, DOCX and PDF content for commercial decisions and file evidence. |
 
 See the [browser project list](demo/browser-projects.png) and [private library](demo/projects.png). Run `npm run verify:navigation -- --public` to exercise the deployed site with a fresh browser profile. This opens the Mintlify guide and sends synthetic requests to the live analysis provider. It creates and deletes only local test projects.
@@ -78,6 +81,6 @@ npm run verify:commercial -- --live
 
 These commands use the local production server with the configured provider and a desktop viewport. They send synthetic text to the provider and can incur charges. They require a successful provider response. The earlier [file and commercial release](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) also passed both workflows on the public deployment. The private project checks above use local storage and development accounts.
 
-## Refresh the submission
+## Earlier implementation brief
 
-Edit the [narrative](SUBMISSION_NARRATIVE.md) and run `node scripts/build-submission.mjs` from the repository root. Each second-level heading starts a page. The generator reads the screenshot and links from the narrative and checks for footer overflow. Inspect the output, then follow the [walkthrough](JUDGE_WALKTHROUGH.md) in a private window before sharing it.
+The earlier [implementation PDF](BriefReady_aditjain2005_Implementation.pdf) has a separate build process. To regenerate that document, edit the [narrative](SUBMISSION_NARRATIVE.md) and run `node scripts/build-submission.mjs` from the repository root. Each second-level heading starts a page. The generator reads the screenshot and links from the narrative and checks for footer overflow. Inspect the output, then follow the [walkthrough](JUDGE_WALKTHROUGH.md) in a private window before sharing it.

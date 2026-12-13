@@ -10,6 +10,7 @@ export function projectApi(sessionId: string) {
   ): Promise<T> {
     const response = await fetch("/api/projects" + path, {
       method,
+      signal: AbortSignal.timeout(30_000),
       cache: "no-store",
       headers: {
         "X-BriefReady-Session": sessionId,

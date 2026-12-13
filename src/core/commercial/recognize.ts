@@ -121,14 +121,18 @@ function deposit(s: string, reply: boolean) {
     (reply && /^no[.!]?$/.test(s))
   )
     return "0";
-  const percent = /(\d+(?:\.\d+)?)\s*%/.exec(s);
-  if (percent)
-    return (
-      Number(percent[1]) <= 100 &&
-      (Number(percent[1]) ? Number(percent[1]) + "%" : "0")
-    );
   if (/\bhalf\b/.test(s)) return "50%";
   if (/\b(?:full|in full|everything)\s+up[ -]?front\b/.test(s)) return "100%";
+  return commercialAmount(s);
+}
+
+// Compare fees in their stated units. Never infer a percentage from a price.
+function commercialAmount(s: string) {
+  const percent = /(\d+(?:\.\d+)?)\s*%/.exec(s);
+  if (percent) {
+    const value = Number(percent[1]);
+    return value <= 100 && (value ? value + "%" : "0");
+  }
   const amount = money.exec(s)?.[0].replace(/[,\s]/g, "").replace(/\.$/, "");
   if (!amount) return false;
   const number = Number(amount.match(/\d+(?:\.\d+)?/)?.[0]);
@@ -230,6 +234,19 @@ function assess(id: TermId, s: string, reply: boolean) {
           ))
       );
     case "cancellation":
+      if (
+        /\b(?:no (?:cancellation |kill |termination )?(?:fees?|charges?)|(?:fees?|charges?) (?:is |are )?(?:waived|0(?!\d|\.\d))|free cancellation|cancellation is free)\b/.test(
+          s,
+        )
+      )
+        return "0";
+      if (
+        /\b(?:cancellation|kill|termination) fee\b/.test(s) ||
+        !/\b(?:refund\w*|deposit|balance)\b/.test(s)
+      ) {
+        const fee = commercialAmount(s);
+        if (fee) return fee;
+      }
       return (
         (/\b(?:paid?|pay\w*|bill\w*|invoic\w*|compensat\w*|charg\w*)\b/.test(
           s,
@@ -240,8 +257,7 @@ function assess(id: TermId, s: string, reply: boolean) {
         /\b(?:no (?:refunds?|(?:cancellation )?fee|cancellations?)|non[- ]?refundable|refund(?:ed)? (?:the )?(?:deposit|balance|in full)|full refund|deposit (?:is )?(?:refunded|forfeited|retained)|free (?:of charge|cancellation))\b/.test(
           s,
         ) ||
-        s.includes("%") ||
-        money.test(s)
+        (/\brefund\w*\b/.test(s) && Boolean(commercialAmount(s)))
       );
     case "licensing":
       if (
@@ -306,6 +322,23 @@ export function recognize(id: TermId, s: string, reply = false) {
   )
     return null;
   if (reply && !mentions[id].test(s)) {
+    // Bare amounts and durations inherit the question's topic. Explicit
+    // payment terms belong to their own question, even if they use the same units.
+    if (
+      (id === "maintenance" || id === "cancellation") &&
+      (mentions.deposit.test(s) ||
+        /\b(?:net[: -]*\d+|invoices?|pay(?:ments?)?|budget|balance|total price)\b/.test(
+          s,
+        )) &&
+      !(
+        id === "cancellation" &&
+        /\b(?:work|time|hours|expenses|incurred|completed|done|pro[- ]?rata|to date)\b/.test(
+          s,
+        )
+      ) &&
+      !/\b(?:refund\w*|forfeited|retained)\b/.test(s)
+    )
+      return { value: false };
     if (
       /^no[.!]?$/.test(s) &&
       (id === "maintenance" ||
@@ -316,7 +349,7 @@ export function recognize(id: TermId, s: string, reply = false) {
       return { value: id === "revisions" ? "0" : "none" };
     if (
       id === "deposit" &&
-      /\b(?:budget|total|cancellation|kill fee|refund|licen[cs]e|monthly|maintenance|balance)\b/.test(
+      /\b(?:project|budget|total|cancellation|kill fee|refund|licen[cs]e|monthly|maintenance|balance)\b/.test(
         s,
       )
     )

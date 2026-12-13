@@ -19,6 +19,7 @@ export function WorkPackPanel({
     setError(null);
     try {
       const res = await fetch("/api/work-pack", {
+        signal: AbortSignal.timeout(45_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ analysis: result }),

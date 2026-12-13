@@ -60,7 +60,7 @@ Files stay in the browser. Extracted text and source metadata reach the server. 
 
 ### Evidence and disclosure
 
-The connected workspace release passed 263 tests across 44 files. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
+The final release passed 299 tests across 46 files, including 11 evaluation checks. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
 
 Significant AI coding assistance was used in design and implementation. This review includes changes through 13 December 2026, after the original Round 2 build.
 

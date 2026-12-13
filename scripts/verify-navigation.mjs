@@ -67,6 +67,22 @@ async function check(browser, mobile) {
       .getByRole("heading", { name: "Browser projects", exact: true })
       .waitFor();
   const saved = () => page.getByText("Saved", { exact: true }).waitFor();
+  const cancelBack = async () => {
+    const name = page.getByLabel("Project name");
+    const original = await name.inputValue();
+    await name.fill("Unsaved edit");
+    await page.getByText("Unsaved changes", { exact: true }).waitFor();
+    const dialog = page
+      .waitForEvent("dialog", { timeout: 5000 })
+      .then(async (d) => {
+        await d.dismiss();
+        assert.equal(d.type(), "beforeunload");
+      });
+    await Promise.all([dialog, page.evaluate(() => window.history.back())]);
+    assert.equal(await name.inputValue(), "Unsaved edit");
+    await name.fill(original);
+    await saved();
+  };
   const goBack = async () => {
     await link(page, "My projects").click();
     await library();
@@ -160,6 +176,7 @@ async function check(browser, mobile) {
     await button(page, "Create project").click();
     await saved();
     assert.equal(await page.getByLabel("Project request").inputValue(), "");
+    await cancelBack();
     if (!live) {
       await page
         .getByLabel("Project request")
@@ -194,6 +211,7 @@ async function check(browser, mobile) {
     await shot("saved");
     await page.getByText("Studio v2", { exact: true }).click();
     await saved();
+    await cancelBack();
     assert.equal(
       await section.inputValue(),
       "This copy belongs to this browser.",

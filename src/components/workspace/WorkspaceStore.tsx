@@ -227,7 +227,23 @@ export function WorkspaceProvider({
       dispatch({ type: "CLEAR_STREAM" });
       dispatch({ type: "SET_LOADING", loading: true });
       try {
+        const previous = state.result;
+        const replies =
+          previous?.reply_evidence &&
+          !isAnalysisStale({
+            request: state.request,
+            sources: state.sources,
+            result: previous,
+          })
+            ? {
+                text: previous.reply_evidence,
+                decisions: previous.source_pages?.find(
+                  (p) => p.kind === "reply",
+                )?.decisions,
+              }
+            : undefined;
         const data = await analyzeRequestStream(state.request, {
+          replies,
           sources: state.sources.length ? state.sources : undefined,
           recover: opts?.recover === true,
           signal: abort.signal,
@@ -288,7 +304,7 @@ export function WorkspaceProvider({
         }
       }
     },
-    [state.request, state.sources],
+    [state.request, state.sources, state.result],
   );
 
   // Ceremony → auto-start streaming analyse once request is hydrated.
@@ -317,11 +333,12 @@ export function WorkspaceProvider({
     dispatch({ type: "SET_LOADING", loading: true });
     try {
       const res = await fetch("/api/compare", {
+        signal: AbortSignal.timeout(45_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           baseline:
-            state.result?.source_pages &&
+            (state.result?.source_pages || state.result?.reply_evidence) &&
             state.protectBaseline.trim() === state.result.original_request
               ? state.result
               : state.protectBaseline,
@@ -366,6 +383,7 @@ export function WorkspaceProvider({
         .filter(([, text]) => text.trim())
         .map(([question_id, answer_text]) => ({ question_id, answer_text }));
       const res = await fetch("/api/reply", {
+        signal: AbortSignal.timeout(45_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ analysis: state.result, answers }),
@@ -439,6 +457,7 @@ export function WorkspaceProvider({
       dispatch({ type: "SET_LOADING", loading: true });
       try {
         const res = await fetch("/api/reply", {
+          signal: AbortSignal.timeout(45_000),
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({

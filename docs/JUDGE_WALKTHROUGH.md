@@ -1,6 +1,6 @@
 # Judge walkthrough
 
-[Live app](https://briefready-tan.vercel.app) · [Demo files (ZIP)](demo/briefready-sources.zip) · [Implementation brief](BriefReady_aditjain2005_Implementation.pdf)
+[Live app](https://briefready-tan.vercel.app) · [Demo files (ZIP)](demo/briefready-sources.zip) · [Final product report](BriefReady_aditjain2005_Final_Product.pdf) · [Submission guide](FINAL_SUBMISSION.md)
 
 **The decision to watch** is whether a freelancer can accept a budget revision without silently accepting a different deposit, launch date or dashboard requirement.
 
@@ -29,11 +29,13 @@ Expand a file to check the extracted wording. Choose **Analyse request** and wai
 
 Choose **Answer in Resolve**. Enter `35%` for the deposit and `Launch by June 20.` for the date conflict. Leave the dashboard unanswered. Choose **Apply answers** and reload.
 
-**Expected result.** The deadline is June 20 and the deposit is 35%. Earlier wording remains traceable. The dashboard stays open. **Compose client message** lets you review the remaining questions before copying them.
+The deadline should be June 20 and the deposit should be 35%. Earlier wording remains traceable. The dashboard stays open. Return to **Analyse** and run the same request again. Check that both answers survive. In **Resolve**, use **Compose client message** to review the remaining questions before copying them.
 
 ## 4. Inspect the handoff
 
-Choose **Continue to Brief**. Expand **Commercial review**, then choose **Build proposed criteria**. Confirm or reject a proposal. Under **Work pack**, choose **Refresh from Confirmed** and **Download Markdown**. Find the contact form task, its requirement ID and the supporting quote.
+Choose **Continue to Brief**. Expand **Commercial review**, then choose **Build proposed criteria**. Confirm or reject a proposal. Build the criteria again and check that your decision survives. Choose **Reopen** to reconsider it.
+
+Under **Work pack**, choose **Refresh from Confirmed** and **Download Markdown**. Find the contact form task, its requirement ID and the supporting quote.
 
 Export **PDF**, **DOCX** or **TXT**. Look for the 35% decision and the source references. Check that the dashboard has not become an agreed deliverable. A disputed section can still say **To be confirmed**.
 

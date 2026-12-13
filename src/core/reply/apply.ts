@@ -3,23 +3,22 @@
  * Answers bind to question ids; vague answers stay open; provenance client_reply.
  */
 
-import type {
-  AnalysisResult,
-  ClarificationQuestion,
-  Requirement,
-} from "@/core/domain";
+import type { AnalysisResult, ClarificationQuestion } from "@/core/domain";
 import {
   checkCommercialAnswer,
   withCommercial,
 } from "@/core/commercial/evaluate";
 import { reconcileEvidence } from "@/core/evidence/reconcile";
 import { conflictFamily, hasHedge } from "@/core/semantic";
-import { optimizeClarifications } from "@/core/clarification/optimize";
-import { buildDependencyGraph } from "@/core/dependencies/graph";
-import { analyzeRequest } from "@/core/pipeline/analyze";
+import { analyzeRequest, type AnalyzeOptions } from "@/core/pipeline/analyze";
 import { scoreReadiness } from "@/core/readiness/score";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
 import { evidenceCorpus, REPLY_SEPARATOR } from "@/core/evidence/corpus";
+import { MAX_REQUEST_CHARS } from "@/core/domain/schemas";
+import { MAX_EVIDENCE_CHARS } from "@/core/evidence/sources";
+import { restoreSelections } from "./selection";
+
+export class ReplyLimitError extends Error {}
 
 const VAGUE_ANSWER =
   /\b(maybe|soon|asap|tbd|not sure|anything|whatever|modern|simple|later)\b/i;
@@ -237,16 +236,10 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
   const replyEvidence = [input.analysis.reply_evidence, replyBlock]
     .filter(Boolean)
     .join("\n");
-  const combined = evidenceCorpus({
-    ...input.analysis,
-    reply_evidence: replyEvidence,
-  });
-
-  const replyStart =
-    input.analysis.original_request.length + REPLY_SEPARATOR.length;
-  const sourcePages = input.analysis.source_pages?.filter(
-    (page) => page.kind !== "reply",
-  );
+  const end =
+    next.original_request.length +
+    REPLY_SEPARATOR.length +
+    replyEvidence.length;
   const previousDecisions =
     input.analysis.source_pages?.find((page) => page.kind === "reply")
       ?.decisions ?? [];
@@ -256,9 +249,42 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
         ...previousDecisions,
         ...bound.map((d) => ({
           ...d,
-          start: combined.length - replyBlock.length + d.start,
+          start: end - replyBlock.length + d.start,
         })),
       ];
+  const replayed = replayReplies(next, replyEvidence, decisions, {
+    mode: "rules-only",
+    azureError: "Reply path uses rules-only re-analysis",
+  });
+  const analysis = restoreSelections(next, replayed);
+  return {
+    analysis,
+    applied,
+    readiness_before,
+    readiness_after: analysis.readiness,
+  };
+}
+
+// Replay exactly once against the original sources. Offsets in the reply page
+// are absolute, so the caller must only reuse them with unchanged evidence.
+export function replayReplies(
+  base: AnalysisResult,
+  replyEvidence: string,
+  decisions: { start: number; family: string }[] = [],
+  options: AnalyzeOptions = {},
+): AnalysisResult {
+  const combined = evidenceCorpus({ ...base, reply_evidence: replyEvidence });
+  if (
+    replyEvidence.length > MAX_EVIDENCE_CHARS ||
+    (!base.source_pages && combined.length > MAX_REQUEST_CHARS)
+  )
+    throw new ReplyLimitError(
+      "Shorten the request or reply. Pasted text and replies share a 20,000 character limit. File-backed replies allow up to 60,000 characters.",
+    );
+  const replyStart = base.original_request.length + REPLY_SEPARATOR.length;
+  const sourcePages = base.source_pages?.filter(
+    (page) => page.kind !== "reply",
+  );
   sourcePages?.push({
     source_id: "reply",
     kind: "reply",
@@ -268,13 +294,7 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
     start: replyStart,
     end: combined.length,
   });
-  const reanalysed = analyzeRequest(combined, {
-    sourcePages,
-    mode: "rules-only",
-    azureAttempted: false,
-    azureOk: false,
-    azureError: "Reply path uses rules-only re-analysis",
-  });
+  const reanalysed = analyzeRequest(combined, { ...options, sourcePages });
 
   // Tag newly confirmed items whose quote lives in the reply section as client_reply
   for (const r of reanalysed.requirements) {
@@ -295,77 +315,14 @@ export function applyReply(input: ApplyReplyInput): ApplyReplyResult {
     }
   }
 
-  const readiness_after = scoreReadiness(reanalysed.gaps);
-
-  // Keep the original request immutable — replies are evidence, not a rewrite.
-  // Persist reply_evidence so Evidence pane offsets stay valid for client_reply.
-  return {
-    analysis: withCommercial({
-      ...reanalysed,
-      commercial_answers: next.commercial_answers,
-      original_request: input.analysis.original_request,
-      reply_evidence: replyEvidence,
-    }),
-    applied,
-    readiness_before,
-    readiness_after,
-  };
+  return withCommercial({
+    ...reanalysed,
+    commercial_answers: base.commercial_answers,
+    original_request: base.original_request,
+    reply_evidence: replyEvidence,
+  });
 }
 
 export { evidenceCorpus } from "@/core/evidence/corpus";
 
-/** Resolve an open conflict by user choice (not client evidence). */
-export function chooseConflictSide(
-  analysis: AnalysisResult,
-  conflictId: string,
-  sideIndex: number,
-): AnalysisResult {
-  const conflicts = analysis.conflicts.map((c) => {
-    if (c.id !== conflictId) return c;
-    if (sideIndex < 0 || sideIndex >= c.sides.length) return c;
-    return {
-      ...c,
-      resolution: "chosen_by_user" as const,
-      chosen_side_index: sideIndex,
-      explanation: `${c.explanation} Chosen by user (not yet client-confirmed).`,
-    };
-  });
-
-  const chosen = conflicts.find((c) => c.id === conflictId);
-  let requirements: Requirement[] = analysis.requirements;
-  if (chosen && chosen.chosen_side_index != null) {
-    const side = chosen.sides[chosen.chosen_side_index]!;
-    requirements = analysis.requirements.map((r) => {
-      if (!chosen.sides.some((s) => s.requirement_id === r.id)) return r;
-      if (r.id === side.requirement_id) {
-        // User choice is provisional — must not seed Confirmed acceptance/export.
-        return {
-          ...r,
-          status: "unclear" as const,
-          explanation: `${r.explanation} Selected by user; confirm with client.`,
-          provenance: "manual" as const,
-        };
-      }
-      return {
-        ...r,
-        status: "unclear" as const,
-        explanation: `${r.explanation} Not selected in conflict resolution.`,
-      };
-    });
-  }
-
-  const next: AnalysisResult = {
-    ...analysis,
-    requirements,
-    conflicts,
-    meta: {
-      ...analysis.meta,
-      open_conflicts: conflicts.filter((c) => c.resolution === "open").length,
-    },
-  };
-  // Keep readiness in sync when only a conflict side is chosen (no re-analysis).
-  next.readiness = scoreReadiness(next.gaps);
-  next.dependency_graph = buildDependencyGraph(next);
-  next.clarification_plan = optimizeClarifications(next);
-  return next;
-}
+export { chooseConflictSide } from "./selection";

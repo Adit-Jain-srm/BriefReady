@@ -13,6 +13,25 @@ export function hasHedge(text: string): boolean {
   return HEDGE_PATTERNS.some((re) => re.test(text));
 }
 
+// In "don't remove the dashboard" the negation applies to the removal.
+export function retainsFeature(prefix: string): boolean {
+  const removal =
+    /\b(?:not|never|don['’]t|mustn['’]t)\s+(?:remove|drop|omit|exclude)\s+/i.exec(
+      prefix,
+    );
+  if (!removal) return false;
+  const list = prefix.slice(removal.index + removal[0].length);
+  // A second action or negation ends the list of things to keep.
+  if (/\b(?:no|not|without|remove|drop|omit|exclude|but|instead)\b/i.test(list))
+    return false;
+  return (
+    /^(?:(?:the|our|this|a|an)\s+)?(?:(?:existing|current)\s+)?$/i.test(list) ||
+    /(?:,|\b(?:and|or))\s+(?:(?:the|our|this|a|an)\s+)?(?:(?:existing|current)\s+)?$/i.test(
+      list,
+    )
+  );
+}
+
 export function isLocallyNegated(clause: string, quote: string): boolean {
   const idx = clause.toLowerCase().indexOf(quote.toLowerCase());
   if (idx === -1) {
@@ -26,10 +45,7 @@ export function isLocallyNegated(clause: string, quote: string): boolean {
     prefix.toLowerCase().lastIndexOf(" except "),
   );
   const scan = butIdx >= 0 ? prefix.slice(butIdx) : prefix;
-  if (butIdx >= 0) {
-    return NEGATION_PATTERNS.some((re) => re.test(scan));
-  }
-  return NEGATION_PATTERNS.some((re) => re.test(prefix));
+  return !retainsFeature(scan) && NEGATION_PATTERNS.some((re) => re.test(scan));
 }
 
 export interface SemanticDecision {
@@ -163,7 +179,8 @@ export function findConflictKeys(
       continue;
     }
 
-    const singleValued = family === "timeline" || family === "budget" || family === "pages";
+    const singleValued =
+      family === "timeline" || family === "budget" || family === "pages";
     if (singleValued) {
       const titles = new Set(includes.map((i) => i.title.toLowerCase().trim()));
       if (titles.size > 1) {

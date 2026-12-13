@@ -47,6 +47,18 @@ export function isCommercialValue(
     );
   }
   if (category === "feature") {
+    const claim = source.slice(start, end);
+    if (/^payment$/i.test(claim) && /\b(?:down|advance)[ -]$/i.test(before))
+      return true;
+    if (
+      /\b(?:deposit|up[ -]?front|advance|down payment|cancellation fee|kill fee|revision rounds?|rounds? of revisions?)\b/i.test(
+        claim,
+      ) &&
+      !/\b(?:gateway|checkout|processor|processing|integration|button|flow|cart|api|form|page|calculator|tracker|portal|module|system|feature)\b/i.test(
+        claim,
+      )
+    )
+      return true;
     if (
       /\b(?:gateway|checkout|processor|processing|integration|integrate|button|flow|cart|api|form|page|accept payments?|online payments?)\b/i.test(
         local,
@@ -54,7 +66,7 @@ export function isCommercialValue(
     )
       return false;
     return (
-      /\b(?:payment|billing|paypal|stripe)\b/i.test(source.slice(start, end)) &&
+      /\b(?:payment|billing|paypal|stripe)\b/i.test(claim) &&
       /\b(?:final|upon|balance|due|invoice\w*|terms?|transfer\w*|ownership|deposit|fee|schedule|net\s?\d+|upfront|after|before|in full|received|via|milestone|instal+ment|on (?:delivery|launch|approval|completion|handover|receipt))\b/i.test(
         local,
       )

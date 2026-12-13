@@ -19,6 +19,7 @@ import {
 } from "@/core/domain/schemas";
 
 export type AnalyzeStreamHandlers = {
+  replies?: { text: string; decisions?: { start: number; family: string }[] };
   sources?: import("@/core/evidence/sources").EvidenceFile[];
   onStage?: (stage: AnalyzeStreamStage) => void;
   onPartial?: (partial: AnalyzeStreamPartial) => void;
@@ -86,6 +87,7 @@ async function analyzeRequestJson(
     body: JSON.stringify({
       request,
       sources: opts.sources,
+      replies: opts.replies,
       recover: opts.recover === true,
     }),
     signal: opts.signal,
@@ -115,6 +117,26 @@ export async function analyzeRequestStream(
   request: string,
   opts: AnalyzeStreamHandlers & { recover?: boolean } = {},
 ): Promise<AnalysisResult> {
+  const deadline = AbortSignal.timeout(90_000);
+  const signal = opts.signal
+    ? AbortSignal.any([opts.signal, deadline])
+    : deadline;
+  try {
+    return await readAnalysis(request, { ...opts, signal });
+  } catch (error) {
+    if (deadline.aborted)
+      throw new AnalyzeStreamError(
+        "Analysis timed out. Your inputs are still here. Please retry.",
+        504,
+      );
+    throw error;
+  }
+}
+
+async function readAnalysis(
+  request: string,
+  opts: AnalyzeStreamHandlers & { recover?: boolean },
+): Promise<AnalysisResult> {
   let res: Response;
   try {
     res = await fetch("/api/analyze/stream", {
@@ -126,12 +148,17 @@ export async function analyzeRequestStream(
       body: JSON.stringify({
         request,
         sources: opts.sources,
+        replies: opts.replies,
         recover: opts.recover === true,
       }),
       signal: opts.signal,
     });
   } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    if (
+      opts.signal?.aborted ||
+      (err instanceof DOMException && err.name === "AbortError")
+    )
+      throw err;
     // Network / proxy blocked stream — fall back to JSON analyse.
     return analyzeRequestJson(request, opts);
   }
@@ -265,6 +292,9 @@ export async function analyzeRequestStream(
         buffer = buffer.slice(sepIdx + 2);
         const parsed = parseSseFrame(rawFrame);
         if (parsed) throwIfStreamError(handleFrame(parsed));
+        // A result is terminal. A proxy may keep the connection open after
+        // forwarding the final frame, so do not wait for the socket to close.
+        if (finalResult) return finalResult;
         sepIdx = buffer.indexOf("\n\n");
       }
     }
@@ -284,10 +314,18 @@ export async function analyzeRequestStream(
     }
     throw err;
   } finally {
-    try {
+    // Give a regular HTTP response a chance to finish without reporting a
+    // cancelled request. A stalled transport must not delay the UI.
+    if (finalResult) {
+      const timer = setTimeout(() => void reader.cancel().catch(() => {}), 250);
+      const release = () => {
+        clearTimeout(timer);
+        reader.releaseLock();
+      };
+      void reader.closed.then(release, release);
+    } else {
+      void reader.cancel().catch(() => {});
       reader.releaseLock();
-    } catch {
-      /* already released */
     }
   }
 

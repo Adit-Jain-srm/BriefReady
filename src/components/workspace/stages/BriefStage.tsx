@@ -61,9 +61,10 @@ export function BriefStage({ onResolve }: { onResolve: (id: string) => void }) {
 
   const ensureAcceptance = async () => {
     const res = await fetch("/api/acceptance", {
+      signal: AbortSignal.timeout(45_000),
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ analysis: result, action: "build" }),
+      body: JSON.stringify({ analysis: result, action: "build", criteria: acceptance }),
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error ?? "Acceptance build failed");
@@ -81,6 +82,7 @@ export function BriefStage({ onResolve }: { onResolve: (id: string) => void }) {
     setSavingCriteria(true);
     try {
       const res = await fetch("/api/acceptance", {
+        signal: AbortSignal.timeout(45_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -119,6 +121,7 @@ export function BriefStage({ onResolve }: { onResolve: (id: string) => void }) {
       let acc = acceptance;
       if (!acc.length) acc = await ensureAcceptance();
       const res = await fetch("/api/export", {
+        signal: AbortSignal.timeout(45_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -388,6 +391,22 @@ export function BriefStage({ onResolve }: { onResolve: (id: string) => void }) {
                     }
                     success={c.status === "rejected" ? "Rejected" : undefined}
                   />
+                )}
+                {c.status !== "proposed" && (
+                  <button
+                    type="button"
+                    disabled={savingCriteria || !!exporting}
+                    className="min-h-11 px-2 text-sm underline"
+                    onClick={() => dispatch({
+                      type: "SET_ACCEPTANCE",
+                      source: result,
+                      acceptance: criteria.map(item =>
+                        item.id === c.id ? { ...item, status: "proposed" } : item
+                      ),
+                    })}
+                  >
+                    Reopen
+                  </button>
                 )}
               </div>
             </li>

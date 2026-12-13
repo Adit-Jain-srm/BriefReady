@@ -64,20 +64,24 @@ function* clauses(body: string) {
     if (looksLikeInjectedInstruction(part[0])) continue;
     const sentence = part[0];
     let start = 0;
-    for (const split of sentence.matchAll(/,\s+(?:and\s+)?|\s+and\s+/gi)) {
+    for (const split of sentence.matchAll(
+      /,\s+(?:and\s+)?|\s+(?:and|with|including)\s+/gi,
+    )) {
       const left = normalize(
         sentence.slice(Math.max(start, split.index - 120), split.index),
       );
       const next = split.index + split[0].length;
       const right = normalize(
-        sentence.slice(next, next + 90).split(/,\s+|\s+and\s+/i)[0],
+        sentence
+          .slice(next, next + 90)
+          .split(/,\s+|\s+(?:and|with|including)\s+/i)[0],
       );
       if (
         /^(?:if|when|on|upon|in case of|in the event of)\b/.test(left) ||
         !hasTopic(right) ||
         !(
           hasTopic(left) ||
-          /\b(?:build|deliver|launch|ship|budget|total|price|cost|fee)\b/.test(
+          /\b(?:build|deliver|launch|ship|budget|total|price|cost|fee|project)\b/.test(
             left,
           )
         )
@@ -169,7 +173,12 @@ export function checkCommercialAnswer(id: TermId, answer: string) {
     const value = recognize(id, normalize(part.text), true)?.value;
     if (typeof value === "string") values.add(value);
   }
-  return values.size > 1 ? false : decision;
+  // The entire reply can contain a project total alongside a deposit.
+  // Only use amounts verified in their own clause.
+  if (values.size > 1) return false;
+  if (typeof decision === "string")
+    return values.values().next().value ?? false;
+  return decision;
 }
 
 function warning(id: TermId, value: boolean | string) {
@@ -212,9 +221,9 @@ function evaluateTerm(
   const distinct = new Set(
     current.map((hit) => hit.value).filter((v) => typeof v === "string"),
   );
-  // A deposit may be quoted both as a percentage and in currency.
+  // A deposit or cancellation fee may be quoted both as a percentage and in currency.
   const mixedUnits =
-    id === "deposit" &&
+    (id === "deposit" || id === "cancellation") &&
     distinct.size === 2 &&
     !distinct.has("0") &&
     [...distinct].filter((value) => value.endsWith("%")).length === 1;

@@ -350,6 +350,10 @@ export const intakeSchema = z
     request: z.string().trim().max(MAX_REQUEST_CHARS).default(""),
     sources: documentsSchema.default([]),
     recover: z.boolean().optional(),
+    replies: z.object({
+      text: z.string().min(1).max(MAX_EVIDENCE_CHARS),
+      decisions: sourcePageSchema.shape.decisions,
+    }).optional(),
   })
   .superRefine(({ request, sources }, ctx) => {
     if (!sources.length) {

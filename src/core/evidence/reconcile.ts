@@ -5,7 +5,7 @@ import type {
 } from "@/core/domain";
 import { mergeAndVerify } from "@/core/merge";
 import { extractRuleCandidates } from "@/core/rules/extract-rules";
-import { conflictFamily, hasHedge } from "@/core/semantic";
+import { conflictFamily, hasHedge, retainsFeature } from "@/core/semantic";
 import {
   buildConflictLedger,
   normalizeBudgetAmount,
@@ -25,6 +25,14 @@ function identity(r: Requirement) {
 function isReplacement(clause: string, r: Requirement) {
   if (hasHedge(clause) || clause.includes("?")) return false;
   const prefix = clause.slice(0, r.source_start!);
+  // A comma in "from May 12, 2027 to ..." is part of the date.
+  if (
+    r.category === "timeline" &&
+    /\b(?:moved|shifted|changed|updated|extended|pushed back)(?:\s+from\s+[^;.!?\n]{1,30})?\s+to\s*$/i.test(
+      prefix,
+    )
+  )
+    return true;
   // An updated budget must not retire unrelated features alongside it.
   const cue =
     /\b(?:updated?|revised|correction|changed?|moved|now|instead|supersedes?|replaces?|final|increased|decreased|raised|lowered|reduced|extended|pushed back|no longer|removed?|dropped)\b/i;
@@ -79,6 +87,7 @@ function candidatesFor(clause: string) {
     const point = clause.indexOf(c.source_quote);
     const before = clause.slice(0, point);
     const after = clause.slice(point + c.source_quote.length);
+    if (retainsFeature(before)) continue;
     if (
       /\b(?:remove|drop|omit)\s+(?:the\s+)?$/i.test(before) ||
       /^\s+(?:is\s+)?(?:no longer (?:needed|required)|out of scope|excluded)\b/i.test(
@@ -90,17 +99,22 @@ function candidatesFor(clause: string) {
     }
   }
   const deadline =
-    /\b(?:deadline|launch(?: date)?|due(?: date)?|delivery(?: date)?)\s*(?:(?:is|:|to|now|on|moved to|updated to|has moved to|from [^;.!?\n]{1,30} to)\s*){0,2}((?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})\b/i.exec(
+    /\b(?:deadline|launch(?: date)?|due(?: date)?|delivery(?: date)?)\s*(?:(?:is|:|to|now|on|(?:has (?:been )?|was )?(?:moved|changed|updated|shifted|pushed back|extended)|from [^;.!?\n]{1,30} to)\s*){0,3}((?:january|february|march|april|may|june|july|august|september|october|november|december)\s+\d{1,2}(?:,?\s+\d{4})?|\d{4}-\d{2}-\d{2})\b/i.exec(
       clause,
     );
   if (deadline && !candidates.some((c) => c.category === "timeline")) {
+    const alternatives = /^\s*(?:or\b|\/)/i.test(
+      clause.slice(deadline.index + deadline[0].length),
+    );
     candidates.push({
       category: "timeline",
-      proposed_status: "confirmed",
+      proposed_status: alternatives ? "unclear" : "confirmed",
       title: "Deadline: " + deadline[1],
       claim_key: "timeline:" + deadline[1].toLowerCase(),
       source_quote: deadline[1],
-      explanation: "Explicit delivery date.",
+      explanation: alternatives
+        ? "Confirm one delivery date."
+        : "Explicit delivery date.",
     });
   }
   return candidates;

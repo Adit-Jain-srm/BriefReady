@@ -4,6 +4,7 @@
  */
 
 import { intakeSchema } from "@/core/domain/schemas";
+import { replayReplies, ReplyLimitError } from "@/core/reply/apply";
 import { assembleEvidence } from "@/core/evidence/sources";
 import {
   analyzeRequest,
@@ -287,6 +288,17 @@ export async function* runAnalyzeStream(
       yield stage(6, "assemble", "Assembling artefacts…");
     }
 
+    // Keep previous replies out of provider prompts. Recheck the combined
+    // evidence locally after collecting any new proposals.
+    const replies = parsed.data.replies;
+    if (replies) {
+      result = replayReplies(
+        result,
+        replies.text,
+        replies.decisions,
+        analysisOptions(),
+      );
+    }
     const validated = analysisResultSchema.safeParse(result);
     if (!validated.success) {
       yield {
@@ -312,7 +324,7 @@ export async function* runAnalyzeStream(
       event: "error",
       data: {
         error: err instanceof Error ? err.message : "Analysis failed",
-        status: 500,
+        status: err instanceof ReplyLimitError ? 400 : 500,
       },
     };
   }

@@ -2,7 +2,6 @@
 
 import { SignIn, UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Brand } from "@/components/Brand";
 import { McpGuide } from "@/components/ProjectLinks";
@@ -138,7 +137,6 @@ function ProjectList({
   privateAvailable: boolean;
 }) {
   const connected = api.kind === "private";
-  const router = useRouter();
   const [items, setItems] = useState(initial);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -153,7 +151,8 @@ function ProjectList({
           "Your browser draft is empty. Start a blank project or analyse a request first.",
         );
       const project = await api.create(String(form.get("name")).trim(), draft);
-      router.push(projectUrl(api.kind, project.id));
+      // Enter a new document so Back also runs the editor's unsaved-work guard.
+      window.location.assign(projectUrl(api.kind, project.id));
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -269,16 +268,15 @@ function ProjectList({
           className="flex items-center gap-4 border-t border-line py-3"
           key={item.id}
         >
-          <Link
+          <a
             className="min-w-0 flex-1 py-1 hover:underline"
-            prefetch={false}
             href={projectUrl(api.kind, item.id)}
           >
             <strong className="block truncate">{item.name}</strong>
             <span className="text-sm text-muted">
               Saved {new Date(item.updatedAt).toLocaleString()}
             </span>
-          </Link>
+          </a>
           <button
             className="min-h-11 px-2 text-sm text-danger hover:underline"
             disabled={busy}

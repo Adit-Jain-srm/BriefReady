@@ -98,6 +98,7 @@ export function ResolveStage() {
     setComposeError(null);
     try {
       const res = await fetch("/api/compose", {
+        signal: AbortSignal.timeout(45_000),
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -1,4 +1,5 @@
 import { withCommercial } from "@/core/commercial/evaluate";
+import { restoreSelections } from "@/core/reply/selection";
 import type { EvidenceFile } from "@/core/evidence/sources";
 import { isAnalysisStale } from "@/lib/projects";
 export { isAnalysisStale };
@@ -114,6 +115,23 @@ export function initialState(): WorkspaceState {
   };
 }
 
+function ledgerKey(result: AnalysisResult) {
+  return JSON.stringify(
+    result.requirements.map((r) => [
+      r.id,
+      r.category,
+      r.claim_key,
+      r.title,
+      r.polarity,
+      r.status,
+      r.intent,
+      r.source_start,
+      r.source_end,
+      r.superseded_by,
+    ]),
+  );
+}
+
 export function reducer(state: WorkspaceState, action: Action): WorkspaceState {
   switch (action.type) {
     case "HYDRATE":
@@ -187,15 +205,54 @@ export function reducer(state: WorkspaceState, action: Action): WorkspaceState {
     case "SET_RESULT": {
       // Re-running extraction against identical evidence should not undo
       // client decisions. Changed sources and adopted comparisons start fresh.
-      const answers = state.result?.commercial_answers;
-      const result =
+      let result = action.result;
+      const previous = state.result;
+      if (
         action.refresh &&
-        action.result &&
-        answers &&
+        previous &&
+        result &&
         !isAnalysisStale(state) &&
-        !isAnalysisStale({ ...state, result: action.result })
-          ? withCommercial({ ...action.result, commercial_answers: answers })
-          : action.result;
+        !isAnalysisStale({ ...state, result })
+      ) {
+        // A response without our submitted replies cannot replace a reviewed draft.
+        if (
+          previous.reply_evidence &&
+          previous.reply_evidence !== result.reply_evidence
+        )
+          return {
+            ...state,
+            error:
+              "The analysis omitted your replies. Your reviewed draft was kept.",
+          };
+        if (previous.commercial_answers)
+          result = withCommercial({
+            ...result,
+            commercial_answers: previous.commercial_answers,
+          });
+        result = restoreSelections(previous, result);
+        // Keep edited sections, pending answers, the fingerprint and task state
+        // when the same ledger and questions are returned on a retry.
+        if (ledgerKey(previous) === ledgerKey(result)) {
+          const refreshedQuestions = result.questions;
+          const pending = Object.fromEntries(
+            Object.entries(state.replyAnswers).filter(([id]) => {
+              if (id.startsWith("commercial-")) return true;
+              const question = previous.questions.find((q) => q.id === id);
+              return (
+                question &&
+                refreshedQuestions.some(
+                  (q) => q.id === id && q.question === question.question,
+                )
+              );
+            }),
+          );
+          return {
+            ...state,
+            replyAnswers: pending,
+            result: { ...result, brief: previous.brief },
+          };
+        }
+      }
       return {
         ...state,
         result,

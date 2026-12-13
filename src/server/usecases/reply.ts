@@ -5,6 +5,7 @@ import {
 } from "@/core";
 import {
   applyReply,
+  ReplyLimitError,
   chooseConflictSide,
   type ApplyReplyResult,
 } from "@/core/reply/apply";
@@ -111,7 +112,7 @@ export async function runReply(body: unknown): Promise<ReplyUseCaseResult> {
   } catch (err) {
     return {
       ok: false,
-      status: 500,
+      status: err instanceof ReplyLimitError ? 400 : 500,
       error: err instanceof Error ? err.message : "Reply failed",
     };
   }

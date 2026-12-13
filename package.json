@@ -16,6 +16,7 @@
     "verify:mcp": "node scripts/verify-mcp.mjs",
     "verify:projects": "node scripts/verify-projects.mjs",
     "verify:navigation": "node scripts/verify-navigation.mjs",
+    "verify:reliability": "node scripts/verify-reliability.mjs",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "eval": "vitest run tests/evals/harness.test.ts"

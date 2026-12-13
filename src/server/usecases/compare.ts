@@ -64,7 +64,7 @@ const compareInputSchema = z.object({
   baseline: z.union([
     analyzeInputSchema.shape.request,
     analysisResultSchema.refine((result) =>
-      Boolean(result.source_pages?.length),
+      Boolean(result.source_pages?.length || result.reply_evidence),
     ),
   ]),
   revised: analyzeInputSchema.shape.request,
