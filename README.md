@@ -1,101 +1,151 @@
 # BriefReady
 
-**Turn scattered client requests into a brief you can check against the original words.**
+BriefReady turns client messages, proposals and screenshots into an editable project brief. Freelancers and small teams can trace each requirement to its source, resolve conflicting terms before quoting and compare later requests with the agreed scope.
 
-A proposal asks for a 25% deposit. A later scope document says 40%. A screenshot raises the budget. BriefReady shows a freelancer which figure changed, which decision still needs an answer and where each came from.
+**[Open BriefReady](https://briefready-tan.vercel.app)** · [Browser projects](https://briefready-tan.vercel.app/projects) · [Download sample files](docs/demo/briefready-sources.zip) · [MCP documentation](https://briefready-mcp.mintlify.site/)
 
-[Open BriefReady](https://briefready-tan.vercel.app) · [Projects](https://briefready-tan.vercel.app/projects) · [MCP docs](https://briefready-mcp.mintlify.site/) · [Judge walkthrough](docs/JUDGE_WALKTHROUGH.md) · [Implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf) · [Architecture](docs/ARCHITECTURE_HYBRID.md)
+[Workflow](#from-request-to-handoff) · [Inputs and privacy](#inputs-and-privacy) · [Run locally](#run-locally) · [Connect an assistant](#connect-an-assistant) · [Repository map](#architecture-and-repository-map) · [Verification](#verify-the-build)
 
-![BriefReady shows the conflicting deposits on page 2 of both files alongside a highlighted contact form excerpt in the Word document.](docs/demo/analysis.png)
+## Review a sample project
 
-## Try the case above
+A client sends a proposal, a scope document, a screenshot and a scanned PDF. The screenshot explicitly raises the budget. The two documents disagree on the deposit. Which figures belong in the quote?
 
-1. Extract the [four sample files (ZIP)](docs/demo/briefready-sources.zip). In a private browser window, open the [live app](https://briefready-tan.vercel.app) and choose **Add files**. Add `proposal.pdf`, `scope.docx`, `chat.png` and `scan.pdf` in that order. Leave the revision boxes unchecked.
-2. Choose **Analyse request**. In the ledger, select **Contact form** to see three matching excerpts. The screenshot explicitly revises the budget to **$7,500**. The original **$5,000** is still available under **Superseded**.
-3. In **Commercial risk radar**, select **Deposit**. Compare the two page references, then choose **Answer in Resolve**. Enter `35%` and select **Apply answers**. The deposit is settled in the draft. The conflicting dashboard instructions still need a decision.
+1. Extract the [sample archive](docs/demo/briefready-sources.zip). Open a fresh [workspace](https://briefready-tan.vercel.app/app) in a private browser window.
+2. Choose **Add files** and add `proposal.pdf`, `scope.docx`, `chat.png` and `scan.pdf` in that order. Leave **Revision of earlier sources** unchecked.
+3. Select **Analyse request**. Inspect the **Requirement ledger** and **Commercial risk radar**.
 
-The [walkthrough](docs/JUDGE_WALKTHROUGH.md) includes a paste-only example, a scope change and the expected export.
-
-## How it works
-
-```mermaid
-flowchart TD
-    Files["PDF, DOCX, images"] -->|Browser extraction and OCR| Input["Request and source pages"]
-    Paste["Pasted text"] --> Input
-    Input --> Verify["Rules and quote verification"]
-    Input -.->|Masked text| AI["Optional model"]
-    AI -.->|Candidates| Verify
-    Verify --> Ledger["Evidence ledger and commercial review"]
-    Ledger -->|Reviewer resolves questions| Brief["Brief, tasks and scope comparison"]
-    Brief -->|Autosave| Draft[("Guest draft")]
-    Brief -->|Save in this browser| Device[("IndexedDB projects")]
-    Brief -->|Owner confirms changes| Clerk["Clerk session and evidence check"]
-    Clerk -->|Revision matches| DB[("Private project")]
-    Client["Assistant"] -->|stdio| MCP["Five read-only MCP tools"]
-    MCP -->|Text| Rules["Local rules and verification"]
-    MCP -->|One-hour grant| API["Read saved analysis"]
-    API -->|One project and revision| DB
-```
-
-| Stage | What the reviewer can check |
-| --- | --- |
-| Analyse | Inspect quotes, pages and OCR confidence. Compare the project readiness score with nine separate commercial terms. |
-| Resolve | Prioritise questions, draft a client message and apply specific replies. Earlier evidence remains available. |
-| Brief | Edit the brief, review proposed acceptance criteria and generate tasks linked to requirements. Download TXT, DOCX or PDF. |
-| Protect | Fingerprint confirmed scope with SHA-256. Compare a revised request and inspect the impact before adopting it. |
-
-Rules run on every analysis. An optional model proposes candidates. The engine checks the wording and context before assigning status. A model suggestion alone cannot confirm a requirement. A fingerprint checks for changes to the confirmed ledger. Client approval is a separate decision.
-
-**Data boundary.** File reading and English OCR run in the browser. The app sends extracted text and source metadata to its server. In hybrid mode the configured provider receives text after targeted masking. Guest drafts stay in this browser. A private save includes extracted text, replies and review state. Use synthetic data for demos and review the [limits and privacy details](PRODUCT.md#inputs-and-privacy) before using client material.
-
-## Reopen a project
-
-Use **Projects** in the header of the homepage or workspace. Start blank or select **Copy my browser draft**. Give the project a name and choose **Create project**. **Save changes** keeps your edits. The app asks for confirmation before replacing confirmed scope.
-
-| Where | What persists | Who can open it |
+| Decision | Evidence | Expected result |
 | --- | --- | --- |
-| [Workspace](https://briefready-tan.vercel.app/app) | One draft, saved automatically | This browser profile |
-| [Public projects](https://briefready-tan.vercel.app/projects) | Named projects in IndexedDB | This browser profile, including anyone sharing it |
-| [Local private projects](http://localhost:3000/projects) | Named projects in SQLite with Clerk enabled | The signed-in owner |
+| Budget | The proposal quotes USD 5,000. The screenshot revises it to USD 7,500. | The new amount is **Confirmed**. The original remains visible under **Superseded**. |
+| Deposit | Page 2 of the proposal says 25%. Page 2 of the scope document says 40%. | **Conflict**. Both excerpts appear beside a question for the client. |
+| Contact form | The proposal, scope document and screenshot agree. | One requirement has three **Matching excerpts**. |
+| Dashboard | The proposal requests it and the scope document excludes it. | The requirement stays **Unclear** pending a decision. |
 
-Clearing site data removes browser projects. Download a copy for long-term storage. Private sign-in and assistant grants are enabled on the configured local server.
+![The commercial risk radar compares the 25% and 40% deposits while the evidence panel highlights the contact form on page 1 of scope.docx.](docs/demo/analysis.png)
+
+To simulate a client reply, select **Deposit → Answer in Resolve**, enter `35%` and choose **Apply answers**. The deposit is now settled in the draft. The dashboard still needs a decision. The [complete walkthrough](docs/JUDGE_WALKTHROUGH.md) also covers a text-only example, exports and a proposed scope change.
+
+## From request to handoff
+
+| Stage | Reviewer actions | Output |
+| --- | --- | --- |
+| **Analyse** | Inspect source excerpts, page references, OCR confidence, missing details and contradictions. | Requirement ledger, project readiness score and commercial risks |
+| **Resolve** | Review prioritised questions, compose a client message and record replies. | Updated decisions and outstanding questions |
+| **Brief** | Edit sections, review proposed acceptance criteria and generate tasks from confirmed work. | Brief in PDF, DOCX or TXT and a Markdown work pack with requirement IDs and quotes |
+| **Protect** | Record a SHA-256 fingerprint of confirmed scope and compare a revised request before deciding whether to adopt it. | Change report with affected requirements and estimated impact |
+
+### Interpreting the results
+
+**Project readiness** measures how much of the scope has been decided. Confirmed and explicitly excluded categories earn weighted credit. Missing and unclear categories earn none. Scores below 40 indicate substantial gaps, 40–74 means clarification is needed and 75–100 means the project is ready to plan.
+
+**Commercial risk** covers nine decisions independently of the score. A project can be ready to plan while payment or ownership terms remain open. The radar shows available evidence, potential impact and a prioritised question for each unresolved term.
+
+| Area | Decisions to confirm |
+| --- | --- |
+| Payment terms, deposits and milestones | What is paid up front, which events trigger invoices and when is the balance due? |
+| Revision limits and maintenance | How many feedback rounds are included and who handles work after launch? |
+| Intellectual property and licensing | Who owns the deliverables and who obtains rights to third-party assets? |
+| Cancellation and handover | What is owed if work stops and who transfers files, credentials and access? |
+
+**Review before sending.** A confirmed requirement has passed automated evidence checks. A matching fingerprint verifies that confirmed scope is unchanged since the snapshot. Check dates, exclusions, fees and supporting excerpts against the originals, then obtain client approval separately.
+
+## Inputs and privacy
+
+| Source | Support and limits |
+| --- | --- |
+| Pasted text | 12–20,000 characters when used alone. Optional with attachments. |
+| PDF | Selectable text and English optical character recognition (OCR) for scans, including pages with both types of content. |
+| DOCX | Main document text. Page references follow explicit or saved page breaks. Without those breaks, the file appears as one page. |
+| PNG, JPEG and WebP | English OCR. Describe requirements conveyed only by layout, diagrams or other visuals in words. |
+| Combined request | Up to 8 files, 12 MB per file, 60 file pages and 60,000 characters including pasted text and separators. |
+
+The browser reads the original files. The analysis API receives extracted text, filenames and page metadata. With hybrid analysis enabled, the server masks detected email addresses, phone numbers and card-like numbers before sending text to the configured model provider. Names and other sensitive details can remain. Remove confidential material before submitting a request or sharing an export.
+
+### Where projects are saved
+
+| Workspace | Storage | Save behaviour |
+| --- | --- | --- |
+| [Guest draft](https://briefready-tan.vercel.app/app) | One draft in browser `localStorage` | Autosaves. Starting a new request from the homepage replaces the draft. |
+| [Browser projects](https://briefready-tan.vercel.app/projects) | Named projects in IndexedDB | Choose **Save changes** before leaving a project. Anyone using the same browser profile can open it. |
+| [Private projects](#save-a-private-project) | SQLite on a locally configured server | The signed-in owner saves explicitly and confirms replacements of saved scope. |
+
+The public site uses browser storage. To keep a named copy, open **Projects**, enter a name, select **Copy my browser draft** and choose **Create project**. The copy and guest draft are independent.
+
+> **Preserve your decisions.** Save edits before navigating away. Reanalysing the same files can reopen questions you already resolved. Export a copy before rerunning analysis, clearing site data or closing a private session.
 
 ## Run locally
 
-Use Node.js 24 and npm. No account, database or provider key is required for rules-only analysis.
+Use **Node.js 24** and **npm**. The default rules engine runs without an account, database setup or model credentials.
 
 ```sh
+git clone https://github.com/Adit-Jain-srm/BriefReady.git
+cd BriefReady
 npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The development and build scripts prepare local PDF and OCR workers. The initial Next.js build fetches the fonts used by the app.
+Open [localhost:3000](http://localhost:3000). The development and build scripts prepare the PDF and OCR workers. The first build needs network access to fetch fonts.
 
-For hybrid analysis, copy [`.env.example`](.env.example) to `.env.local` in the repository root, configure one provider and restart the server. Keep credentials server-side. Set `BRIEFREADY_FORCE_RULES=1` to skip provider calls even when credentials are present.
+### Configure analysis
 
-## Save a private project
+Rules run on every request. In hybrid mode, an optional model proposes requirements. The engine checks the quoted wording and its context before assigning a status. A provider failure leaves the rules engine available.
 
-1. Put a Clerk development instance’s `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `.env.local`. Restart Next.js. Local storage defaults to the ignored SQLite file `briefready.db` and the app creates its table on first use.
-2. Open [Projects](http://localhost:3000/projects), sign in and create a project. Copying a browser draft uploads its extracted text and review state. The original stays on the device.
-3. Choose **Save changes** to keep edits. If confirmed scope changed, review the prompt. Cancelling keeps the previous saved version. A stale tab must reopen the project before writing.
+For optional settings, copy [`.env.example`](.env.example) to `.env.local` in the repository root and restart the server after editing. Keep secrets out of version control.
 
-To use browser storage on a configured local server, choose **Browser projects**. Only private projects can issue an assistant token.
+| Mode | Environment settings |
+| --- | --- |
+| Rules only | Set `BRIEFREADY_FORCE_RULES=1` to disable provider calls even when credentials are present. |
+| Azure OpenAI | Set `LLM_PROVIDER=azure`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` and either `AZURE_OPENAI_ENDPOINT` or `AZURE_OPENAI_BASE_URL`. |
+| OpenAI-compatible endpoint | Set `LLM_PROVIDER=openai`, `OPENAI_MODEL`, `OPENAI_BASE_URL` and the endpoint’s `OPENAI_API_KEY` if required. |
+
+### Save a private project
+
+1. Add `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` from a Clerk development instance to `.env.local`. Restart Next.js.
+2. Open [local Projects](http://localhost:3000/projects), sign in and create a project. The server creates the project table on first use in `briefready.db` by default.
+3. Choose **Save changes** after editing. Review the confirmation prompt if scope changed. If another tab saved a newer version, reopen the project before editing further.
+
+Copying a guest draft to a private project sends its extracted text, replies and review state to the server. To keep a project on the device instead, open [local browser projects](http://localhost:3000/projects?storage=browser).
 
 ## Connect an assistant
 
-Run `npm run verify:mcp` to launch an SDK client and exercise the five read-only tools. Configure a stdio client to run `node --import tsx src/mcp/stdio.ts` in the repository root. Pasted requests use local rules without a running website or model key.
+BriefReady exposes five read-only tools through the **Model Context Protocol (MCP)**. For text requests, the server runs the rules engine locally over standard input and output. It works independently of Next.js, Clerk and model credentials.
 
-| Tool | Result |
+From the repository root, run `npm run verify:mcp` to exercise all five tools. Configure a stdio client to launch `node --import tsx src/mcp/stdio.ts` with the repository root as its working directory. The [client setup guide](developer/index.mdx) includes a complete configuration.
+
+| Tool | Returns |
 | --- | --- |
-| `briefready_analyze` | Requirements with status, quotes and conflicts |
-| `briefready_get_gaps` | Missing scope and open commercial terms |
-| `briefready_get_questions` | Prioritised questions and clarification plan |
-| `briefready_compare` | Proposed changes and impact, without adopting them |
-| `briefready_get_work_pack` | Tasks linked to confirmed requirements |
+| `briefready_analyze` | Requirements, statuses, source quotes, citations when available and conflicts |
+| `briefready_get_gaps` | Readiness, missing scope and open commercial risks |
+| `briefready_get_questions` | Prioritised clarification questions and a suggested plan |
+| `briefready_compare` | Proposed scope changes and impact, leaving the saved version unchanged |
+| `briefready_get_work_pack` | Implementation tasks with requirement IDs and evidence quotes |
 
-Try `briefready_get_gaps` with `{"request":"Build a contact form. Deposit 25%. Deposit 40%."}`. Look for the conflicting deposit. To use a saved private version, choose **MCP → Allow read access** in that project and set the two values in the client’s private environment. The token expires in one hour. Saving, deleting, revoking or replacing the token ends access sooner.
+Call `briefready_get_gaps` with the following arguments to reproduce a deposit conflict.
 
-[Mintlify setup and tool examples](https://briefready-mcp.mintlify.site/) · [Guide source](developer/index.mdx) · [Access checks](docs/ARCHITECTURE_HYBRID.md#private-projects-and-mcp)
+```json
+{
+  "request": "Build a website with a contact form. Deposit 25%. Deposit 40%."
+}
+```
+
+For a saved private analysis, choose **MCP → Allow read access**. Put `BRIEFREADY_ORIGIN` and `BRIEFREADY_PROJECT_TOKEN` in the client’s private environment. Use `{"project": true}` in place of `request`. For comparisons, supply `revised` alongside either `baseline` or `project: true`.
+
+A token grants access to one saved project for up to one hour. Saving or deleting the project, replacing the token or revoking access ends future reads. A client can retain data already received. See [project access](developer/connect.mdx) and the [tool reference](developer/tools.mdx).
+
+## Architecture and repository map
+
+The Next.js application and MCP server share the same TypeScript analysis engine. The web workspace adds browser file extraction, streaming progress, project storage and document exports.
+
+| Location | Responsibility |
+| --- | --- |
+| [`src/app`](src/app) and [`src/components`](src/components) | Pages, HTTP routes, workspace stages and project controls |
+| [`src/lib/intake`](src/lib/intake) | PDF.js extraction, Word document parsing and Tesseract.js OCR |
+| [`src/core`](src/core) | Evidence reconciliation, commercial checks, clarification, scope comparison and work packs |
+| [`src/server`](src/server) | Analysis streaming, provider adapters, export validation and private project storage |
+| [`src/mcp`](src/mcp) | MCP server, stdio transport and tool responses |
+| [`tests`](tests) and [`scripts`](scripts) | Automated tests, evaluation cases, worker preparation and browser checks |
+
+See the [architecture and HTTP interface](docs/ARCHITECTURE_HYBRID.md) for data flow and access checks, or the [source and test map](docs/CONTEXT.md) to locate a feature and its tests.
 
 ## Verify the build
 
@@ -106,20 +156,21 @@ npm run lint -- --max-warnings=0
 npm run typecheck
 npm run verify:mcp
 npm run build
-npm run verify:navigation
-npm run verify:intake
-npm run verify:commercial
 ```
 
-With Clerk development keys configured at build time, also run `npm run verify:projects`. Browser checks require Chrome or `CHROME_PATH` and use port 4193 one at a time. See [verification results and live-provider checks](docs/PROGRESS.md) for the expected observations and evidence locations.
+After building, run the browser checks one at a time. They use port `4193` and require Chrome or a `CHROME_PATH` pointing to its executable.
 
-## Project guide
-
-| Question | Start here |
+| Command | Coverage |
 | --- | --- |
-| What shipped and how does it differ from the original plan? | [Submission narrative](docs/SUBMISSION_NARRATIVE.md) · [Design decisions](docs/RESEARCH_SYNTHESIS.md) |
-| How do I interpret a result? | [Product guide](PRODUCT.md) |
-| How does a claim reach the brief? | [Analysis flow and HTTP routes](docs/ARCHITECTURE_HYBRID.md) |
-| Where do I change a feature? | [Source and test map](docs/CONTEXT.md) · [Interface design](DESIGN.md) · [Motion and navigation](docs/MOTION_THESIS.md) |
+| `npm run verify:navigation` | Desktop and mobile navigation, browser storage and stale project edits |
+| `npm run verify:intake` | File extraction, OCR, citations, replies, comparisons and exports |
+| `npm run verify:commercial` | Risk questions, recorded answers, persistence and exported terms |
+| `npm run verify:projects` | Private project ownership, scope approval and MCP access. Configure Clerk development keys before building. This check creates and removes two test accounts. |
 
-Built by Adit Jain for CodeCrafters India 2026. Significant AI coding assistance was used in design and implementation.
+## Further reading
+
+- [Product guide](PRODUCT.md) and [worked example](docs/JUDGE_WALKTHROUGH.md)
+- [Implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf), [submission narrative](docs/SUBMISSION_NARRATIVE.md) and [verification record](docs/PROGRESS.md)
+- [Design system](DESIGN.md), [interaction design](docs/MOTION_THESIS.md) and [research notes](docs/RESEARCH_SYNTHESIS.md)
+
+Built by Adit Jain for CodeCrafters India 2026 with AI assistance in design and implementation.
