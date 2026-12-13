@@ -21,6 +21,7 @@ Use Node.js 24, npm and a clean checkout. The reviewed build used Node.js 24.3.0
 
 ```sh
 npm ci
+npm audit
 npm test
 npm run eval
 npm run lint -- --max-warnings=0
@@ -32,6 +33,7 @@ npm run build
 | Check | Observed result at the reviewed build |
 | --- | --- |
 | [Vitest suites](../tests) | 299 tests passed across 46 files. |
+| Clean installation | The initial audit flagged three development packages. With Vitest 4.1.12, `npm ci` completed and `npm audit` reported zero vulnerabilities on 13 December 2026. The production dependency versions stayed unchanged. |
 | [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
 | Static checks and production build | Type checking, lint and the Next.js production build passed. |
 | [MCP stdio](../scripts/verify-mcp.mjs) | An SDK client discovered five tools and checked their read-only annotations, excerpts, risk, comparison, tasks and input errors. |
@@ -80,6 +82,12 @@ npm run verify:commercial -- --live
 ```
 
 These commands use the local production server with the configured provider and a desktop viewport. They send synthetic text to the provider and can incur charges. They require a successful provider response. The earlier [file and commercial release](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) also passed both workflows on the public deployment. The private project checks above use local storage and development accounts.
+
+## Production verification
+
+The [application release](https://github.com/Adit-Jain-srm/BriefReady/commit/b0079a01c6263bbacb840fc0ecf84c5362d544de) was deployed to [Vercel](https://briefready-tan.vercel.app). In fresh Chrome profiles, desktop and mobile navigation passed with browser projects. The desktop check also opened the MCP guide.
+
+The intake and commercial scenarios ran against the public URL with synthetic inputs and Azure proposals enabled. The four-source case returned 17 verified excerpts in that run. Both modes confirmed the $7,500 revision, preserved the disputed deposit and kept the dashboard open. The exact number of proposals can vary. Reloading preserved the 35% deposit and June 20 answer. The checks parsed the TXT, DOCX and PDF downloads.
 
 ## Earlier implementation brief
 
