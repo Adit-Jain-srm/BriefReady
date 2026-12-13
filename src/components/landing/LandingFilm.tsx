@@ -26,6 +26,9 @@ import { SourceIntake } from "@/components/SourceIntake";
 
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
+// The server preview has no change handlers yet. Avoid losing an early paste.
+const subscribeToHydration = () => () => {};
+
 function subscribeReducedMotion(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
 
@@ -51,6 +54,12 @@ export function LandingFilm() {
   const [busy, setBusy] = useState(false);
   const count = assembleEvidence(request, sources).text.length;
   const [committing, setCommitting] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribeToHydration,
+    () => true,
+    () => false,
+  );
+  const locked = !hydrated || committing;
   const [error, setError] = useState<string | null>(null);
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
@@ -94,7 +103,7 @@ export function LandingFilm() {
   };
 
   const startAnalysis = () => {
-    if (committing || busy) return;
+    if (locked || busy) return;
     const input = intakeSchema.safeParse({ request, sources });
     if (!input.success) {
       setError(input.error.issues[0].message);
@@ -193,10 +202,15 @@ export function LandingFilm() {
                   }
                 }}
                 value={request}
+                disabled={!hydrated}
                 readOnly={committing}
                 onChange={(event) => updateRequest(event.target.value)}
                 rows={5}
-                placeholder="Paste the email, message, or request exactly as received..."
+                placeholder={
+                  hydrated
+                    ? "Paste the email, message, or request exactly as received..."
+                    : "Loading request editor…"
+                }
                 aria-invalid={error ? true : undefined}
                 aria-describedby={
                   error
@@ -233,7 +247,7 @@ export function LandingFilm() {
                   setSources(value);
                   setError(null);
                 }}
-                disabled={committing}
+                disabled={locked}
                 setBusy={setBusy}
               />
             </div>
@@ -243,7 +257,7 @@ export function LandingFilm() {
                 <span className="mr-1 text-sm text-muted">Try</span>
                 <button
                   type="button"
-                  disabled={committing}
+                  disabled={locked}
                   className="inline-flex min-h-11 cursor-pointer items-center px-3 text-sm font-bold text-ink underline-offset-2 transition-colors hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => updateRequest(SAMPLE_REQUEST)}
                 >
@@ -251,7 +265,7 @@ export function LandingFilm() {
                 </button>
                 <button
                   type="button"
-                  disabled={committing}
+                  disabled={locked}
                   className="inline-flex min-h-11 cursor-pointer items-center px-3 text-sm font-bold text-ink underline-offset-2 transition-colors hover:text-ink hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:opacity-50"
                   onClick={() => updateRequest(SAMPLE_DETAILED)}
                 >
@@ -260,8 +274,8 @@ export function LandingFilm() {
               </div>
               <button
                 type="submit"
-                disabled={committing || busy}
-                aria-busy={committing || busy}
+                disabled={locked || busy}
+                aria-busy={locked || busy}
                 className="start-request"
               >
                 {committing ? "Opening workspace…" : "Analyse request"}

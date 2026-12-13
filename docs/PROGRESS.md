@@ -56,7 +56,7 @@ npm run verify:reliability
 | [File intake](../scripts/verify-intake.mjs) | Four files produced seven source locations and 14 verified excerpts. Three excerpts supported the contact form. The newer budget superseded $5,000. The conflicting dates and dashboard stayed outside the initial fingerprint. |
 | Replies and comparison | A 35% deposit and June 20 deadline persisted after reload and reanalysis. The dashboard dispute stayed open. Cancelling adoption retained the files. Confirming replacement cleared the attachments. |
 | [Commercial review](../scripts/verify-commercial.mjs) | The separate paste-only case went from five open terms to four after the deposit answer. A tentative cancellation stayed open. Specific answers brought all nine terms to Stated. |
-| [Invalid input and recovery](../scripts/verify-reliability.mjs) | Empty and oversized text, empty PDF, malformed DOCX and nine attachments were rejected. A simulated HTTP 429 preserved the request for retry. Rebuilding criteria retained a confirmation. Reopening, rejecting and reloading preserved the new decision. |
+| [Startup, invalid input and recovery](../scripts/verify-reliability.mjs) | The initial HTML kept the editor disabled until it could track input. Empty and oversized text, empty PDF, malformed DOCX and nine attachments were rejected. A simulated HTTP 429 preserved the request for retry. Rebuilding criteria retained a confirmation. Reopening, rejecting and reloading preserved the new decision. |
 | Unsaved edits | Browser Back prompted before leaving changed projects, including a newly created project. |
 | Downloads | The checks parsed TXT, DOCX and PDF content for commercial decisions and file evidence. |
 

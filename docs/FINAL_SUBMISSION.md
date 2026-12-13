@@ -28,7 +28,7 @@ Round 2 took a pasted request through analysis, clarification, an editable brief
 - The engine handles negated removals and revised dates more carefully. A provisional choice between conflicting excerpts stays provisional until evidence supports it.
 - Repeating analysis on unchanged sources preserves applied answers. Criteria retain decisions when their evidence matches. A reviewer can reopen a decision.
 - Deposit detection separates the project budget from the upfront payment. Cancellation fee conflicts retain both excerpts. An unrelated reply leaves the question open.
-- Failed requests can be retried. The client limits waiting time and stops on the final stream message. Edited projects warn before navigation and stale saves cannot overwrite newer work.
+- The editor waits for the page to accept input so a paste during startup cannot be lost. Failed requests can be retried. The client limits waiting time and stops on the final stream message. Edited projects warn before navigation and stale saves cannot overwrite newer work.
 - Private saves check supporting citations as well as the main claim. Comparing unchanged evidence in the workspace or through MCP retains the reviewed history.
 
 ## Feature inventory

@@ -15,7 +15,8 @@ export function RequestEditor() {
   const max = sources.length ? MAX_EVIDENCE_CHARS : MAX_REQUEST_CHARS;
   const tooShort = !sources.length && len < MIN_REQUEST_CHARS;
   const tooLong = len > max || request.trim().length > MAX_REQUEST_CHARS;
-  const disabled = loading || importing || tooShort || tooLong;
+  const locked = !state.hydrated || loading;
+  const disabled = locked || importing || tooShort || tooLong;
   const analysisStale = isAnalysisStale(state);
 
   return (
@@ -31,7 +32,7 @@ export function RequestEditor() {
         <div className="flex gap-2">
           <button
             type="button"
-            disabled={loading}
+            disabled={locked}
             className="sample-ink min-h-11 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
             onClick={() =>
               dispatch({ type: "SET_REQUEST", request: SAMPLE_REQUEST })
@@ -41,7 +42,7 @@ export function RequestEditor() {
           </button>
           <button
             type="button"
-            disabled={loading}
+            disabled={locked}
             className="sample-ink min-h-11 text-xs text-muted underline-offset-2 hover:text-ink hover:underline"
             onClick={() =>
               dispatch({ type: "SET_REQUEST", request: SAMPLE_DETAILED })
@@ -54,6 +55,7 @@ export function RequestEditor() {
 
       <textarea
         value={request}
+        disabled={!state.hydrated}
         readOnly={loading}
         onChange={(e) =>
           dispatch({ type: "SET_REQUEST", request: e.target.value })
@@ -79,7 +81,7 @@ export function RequestEditor() {
         files={sources}
         hasText={!!request.trim()}
         onChange={(value) => dispatch({ type: "SET_SOURCES", sources: value })}
-        disabled={loading}
+        disabled={locked}
         setBusy={(value) =>
           dispatch({ type: "SET_IMPORTING", importing: value })
         }

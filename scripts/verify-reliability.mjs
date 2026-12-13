@@ -3,6 +3,15 @@ import assert from "node:assert/strict";
 import { host, runChecks } from "./browser-checks.mjs";
 
 await runChecks(async (browser, mobile) => {
+  // A delayed bundle must not expose an editable form that loses early input.
+  const preview = await browser.newPage({ javaScriptEnabled: false });
+  try {
+    await preview.goto(host);
+    assert(await preview.locator("#landing-request").isDisabled());
+    assert(await preview.locator(".entry-form button[type=submit]").isDisabled());
+  } finally {
+    await preview.close();
+  }
   const page = await browser.newPage({
     viewport: mobile
       ? { width: 375, height: 812 }
@@ -27,6 +36,11 @@ await runChecks(async (browser, mobile) => {
       status,
     );
   try {
+    await page.goto(host);
+    const entry = page.locator("#landing-request");
+    await entry.fill("Build a contact form.");
+    await page.locator("#landing-request-count").filter({ hasText: /21 \/ / }).waitFor();
+    assert.equal(await entry.inputValue(), "Build a contact form.");
     await page.goto(host + "/app");
     await editor.waitFor();
     for (const text of ["", "   ", "tiny", "x".repeat(20001)]) {
