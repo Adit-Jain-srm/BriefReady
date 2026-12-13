@@ -1,3 +1,70 @@
+.project-links,
+.library-links,
+.project-link {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.project-links,
+.library-links {
+  gap: clamp(1rem, 2vw, 1.75rem);
+}
+
+@media (max-width: 450px) {
+  .library-links {
+    order: 1;
+    flex-basis: 100%;
+    justify-content: center;
+    gap: 2rem;
+    margin-top: 0.5rem;
+    border-top: 1px solid var(--line);
+  }
+}
+
+.project-link {
+  gap: 0.2rem;
+  min-height: 44px;
+  font-size: 0.925rem;
+  font-weight: 650;
+  text-underline-offset: 0.25em;
+}
+
+.project-link:hover,
+.project-link:focus-visible {
+  text-decoration: underline;
+}
+
+[data-theme="workspace"] .project-link {
+  color: var(--brand);
+}
+
+@media (max-width: 719px) {
+  .masthead {
+    flex-wrap: wrap;
+    padding-top: 0.55rem;
+  }
+  .masthead nav,
+  .workspace-actions {
+    display: contents;
+  }
+  .masthead .motion-control,
+  .workspace-actions > .project-links + button {
+    margin-left: auto;
+  }
+  .masthead .project-links,
+  .workspace-actions .project-links {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+    gap: 2rem;
+    border-top: 1px solid var(--line);
+  }
+  .masthead .project-links {
+    margin-top: 0.4rem;
+  }
+}
+
 .project-primary {
   min-height: 44px;
   padding: 0.6rem 1rem;
@@ -17,6 +84,7 @@
 }
 
 .projects input[type="checkbox"] {
+  flex-shrink: 0;
   width: 1rem;
   height: 1rem;
   accent-color: var(--brand);

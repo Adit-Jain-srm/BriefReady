@@ -64,7 +64,10 @@ export function createMcpServer() {
           readOnlyHint: true,
           destructiveHint: false,
           idempotentHint: true,
-          openWorldHint: false,
+          openWorldHint: Boolean(
+            process.env.BRIEFREADY_ORIGIN &&
+              process.env.BRIEFREADY_PROJECT_TOKEN,
+          ),
         },
       },
       async (

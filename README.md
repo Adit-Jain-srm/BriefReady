@@ -4,7 +4,7 @@
 
 A proposal asks for a 25% deposit. A later scope document says 40%. A screenshot raises the budget. BriefReady shows a freelancer which figure changed, which decision still needs an answer and where each came from.
 
-[Open BriefReady](https://briefready-tan.vercel.app) · [Judge walkthrough](docs/JUDGE_WALKTHROUGH.md) · [Implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf) · [Architecture](docs/ARCHITECTURE_HYBRID.md)
+[Open BriefReady](https://briefready-tan.vercel.app) · [Projects](https://briefready-tan.vercel.app/projects) · [MCP docs](https://briefready-mcp.mintlify.site/) · [Judge walkthrough](docs/JUDGE_WALKTHROUGH.md) · [Implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf) · [Architecture](docs/ARCHITECTURE_HYBRID.md)
 
 ![BriefReady shows the conflicting deposits on page 2 of both files alongside a highlighted contact form excerpt in the Word document.](docs/demo/analysis.png)
 
@@ -27,10 +27,13 @@ flowchart TD
     AI -.->|Candidates| Verify
     Verify --> Ledger["Evidence ledger and commercial review"]
     Ledger -->|Reviewer resolves questions| Brief["Brief, tasks and scope comparison"]
-    Brief -->|Guest autosave| Guest[("Browser draft")]
-    Brief -->|Explicit save via Clerk| DB[("Private project")]
-    Client["MCP client"] -->|Text via stdio| Rules["Local rules and verification"]
-    Client -->|Read token| API["Saved analysis only"]
+    Brief -->|Autosave| Draft[("Guest draft")]
+    Brief -->|Save in this browser| Device[("IndexedDB projects")]
+    Brief -->|Owner confirms changes| Clerk["Clerk session and evidence check"]
+    Clerk -->|Revision matches| DB[("Private project")]
+    Client["Assistant"] -->|stdio| MCP["Five read-only MCP tools"]
+    MCP -->|Text| Rules["Local rules and verification"]
+    MCP -->|One-hour grant| API["Read saved analysis"]
     API -->|One project and revision| DB
 ```
 
@@ -44,6 +47,18 @@ flowchart TD
 Rules run on every analysis. An optional model proposes candidates. The engine checks the wording and context before assigning status. A model suggestion alone cannot confirm a requirement. A fingerprint checks for changes to the confirmed ledger. Client approval is a separate decision.
 
 **Data boundary.** File reading and English OCR run in the browser. The app sends extracted text and source metadata to its server. In hybrid mode the configured provider receives text after targeted masking. Guest drafts stay in this browser. A private save includes extracted text, replies and review state. Use synthetic data for demos and review the [limits and privacy details](PRODUCT.md#inputs-and-privacy) before using client material.
+
+## Reopen a project
+
+Use **Projects** in the header of the homepage or workspace. Start blank or select **Copy my browser draft**. Give the project a name and choose **Create project**. **Save changes** keeps your edits. The app asks for confirmation before replacing confirmed scope.
+
+| Where | What persists | Who can open it |
+| --- | --- | --- |
+| [Workspace](https://briefready-tan.vercel.app/app) | One draft, saved automatically | This browser profile |
+| [Public projects](https://briefready-tan.vercel.app/projects) | Named projects in IndexedDB | This browser profile, including anyone sharing it |
+| [Local private projects](http://localhost:3000/projects) | Named projects in SQLite with Clerk enabled | The signed-in owner |
+
+Clearing site data removes browser projects. Download a copy for long-term storage. Private sign-in and assistant grants are enabled on the configured local server.
 
 ## Run locally
 
@@ -60,13 +75,11 @@ For hybrid analysis, copy [`.env.example`](.env.example) to `.env.local` in the 
 
 ## Save a private project
 
-The **Projects** link appears in the workspace when Clerk and storage are configured. The public demo works in guest mode.
-
 1. Put a Clerk development instance’s `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` in `.env.local`. Restart Next.js. Local storage defaults to the ignored SQLite file `briefready.db` and the app creates its table on first use.
-2. Open [Projects](http://localhost:3000/app/projects), sign in and name a project. Start blank or select **Copy my browser draft**. The original stays on the device.
+2. Open [Projects](http://localhost:3000/projects), sign in and create a project. Copying a browser draft uploads its extracted text and review state. The original stays on the device.
 3. Choose **Save changes** to keep edits. If confirmed scope changed, review the prompt. Cancelling keeps the previous saved version. A stale tab must reopen the project before writing.
 
-For Vercel, configure production Clerk keys, a remote `libsql://` URL in `BRIEFREADY_DATABASE_URL` and `BRIEFREADY_DATABASE_AUTH_TOKEN` before building. Each project belongs to one account. There are no shared team workspaces.
+To use browser storage on a configured local server, choose **Browser projects**. Only private projects can issue an assistant token.
 
 ## Connect an assistant
 
@@ -80,7 +93,7 @@ Run `npm run verify:mcp` to launch an SDK client and exercise the five read-only
 | `briefready_compare` | Proposed changes and impact, without adopting them |
 | `briefready_get_work_pack` | Tasks linked to confirmed requirements |
 
-Try `briefready_get_gaps` with `{"request":"Build a contact form. Deposit 25%. Deposit 40%."}`. Look for the conflicting deposit. To use a saved version instead, choose **MCP → Allow read access** in that project and set the two values in the client’s private environment. The token expires in one hour. Saving, deleting, revoking or replacing the token ends access sooner.
+Try `briefready_get_gaps` with `{"request":"Build a contact form. Deposit 25%. Deposit 40%."}`. Look for the conflicting deposit. To use a saved private version, choose **MCP → Allow read access** in that project and set the two values in the client’s private environment. The token expires in one hour. Saving, deleting, revoking or replacing the token ends access sooner.
 
 [Mintlify setup and tool examples](https://briefready-mcp.mintlify.site/) · [Guide source](developer/index.mdx) · [Access checks](docs/ARCHITECTURE_HYBRID.md#private-projects-and-mcp)
 
@@ -93,6 +106,7 @@ npm run lint -- --max-warnings=0
 npm run typecheck
 npm run verify:mcp
 npm run build
+npm run verify:navigation
 npm run verify:intake
 npm run verify:commercial
 ```

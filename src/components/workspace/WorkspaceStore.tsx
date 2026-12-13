@@ -56,23 +56,58 @@ type WorkspaceContextValue = {
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 function useWorkspaceDraft(state: WorkspaceState): DraftV2 {
-  const { request, sources, result, stage, protectBaseline, protectRevision,
-    checklistDone, replyAnswers, snapshot, acceptance, workPack } = state;
-  return useMemo(() => ({
-    ...createEmptyDraft(), request, sources, result, stage, protectBaseline, protectRevision,
-    checklistDone, replyAnswers, snapshot, acceptance, workPack,
-  }), [request, sources, result, stage, protectBaseline, protectRevision,
-    checklistDone, replyAnswers, snapshot, acceptance, workPack]);
+  const {
+    request,
+    sources,
+    result,
+    stage,
+    protectBaseline,
+    protectRevision,
+    checklistDone,
+    replyAnswers,
+    snapshot,
+    acceptance,
+    workPack,
+  } = state;
+  return useMemo(
+    () => ({
+      ...createEmptyDraft(),
+      request,
+      sources,
+      result,
+      stage,
+      protectBaseline,
+      protectRevision,
+      checklistDone,
+      replyAnswers,
+      snapshot,
+      acceptance,
+      workPack,
+    }),
+    [
+      request,
+      sources,
+      result,
+      stage,
+      protectBaseline,
+      protectRevision,
+      checklistDone,
+      replyAnswers,
+      snapshot,
+      acceptance,
+      workPack,
+    ],
+  );
 }
 
 export function WorkspaceProvider({
   children,
   initialStage = "analyse",
-  privateDraft,
+  projectDraft,
 }: {
   children: ReactNode;
   initialStage?: WorkspaceStage;
-  privateDraft?: DraftV2;
+  projectDraft?: DraftV2;
 }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
   const hydratedRef = useRef(false);
@@ -82,8 +117,8 @@ export function WorkspaceProvider({
   useEffect(() => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
-    if (privateDraft) {
-      dispatch({ type: "HYDRATE", state: privateDraft });
+    if (projectDraft) {
+      dispatch({ type: "HYDRATE", state: projectDraft });
       return;
     }
     const draft = loadDraft();
@@ -154,11 +189,11 @@ export function WorkspaceProvider({
         })(),
       },
     });
-  }, [initialStage, privateDraft]);
+  }, [initialStage, projectDraft]);
 
   const draft = useWorkspaceDraft(state);
   useEffect(() => {
-    if (!state.hydrated || privateDraft) return;
+    if (!state.hydrated || projectDraft) return;
     const result = saveDraft(draft);
     if (!result.ok) {
       dispatch({
@@ -167,7 +202,7 @@ export function WorkspaceProvider({
           "Could not save draft in this browser (storage blocked or full).",
       });
     }
-  }, [state.hydrated, privateDraft, draft]);
+  }, [state.hydrated, projectDraft, draft]);
 
   const operationRef = useRef(0);
   const analyseAbortRef = useRef<AbortController | null>(null);
@@ -437,9 +472,9 @@ export function WorkspaceProvider({
 
   const clearAll = useCallback(() => {
     cancelOperations();
-    if (!privateDraft) clearDraft();
+    if (!projectDraft) clearDraft();
     dispatch({ type: "CLEAR" });
-  }, [cancelOperations, privateDraft]);
+  }, [cancelOperations, projectDraft]);
 
   const value = useMemo(
     () => ({

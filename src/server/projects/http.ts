@@ -5,6 +5,7 @@ import { projects } from "./store";
 import {
   projectInput,
   revisionInput,
+  scopeApproved,
   updateInput,
   verifiedDraft,
 } from "./validate";
@@ -70,17 +71,24 @@ export async function handleProject(req: Request, id?: string, access = false) {
         ? json({ deleted: true })
         : stale();
     }
-    const parsed = (existing ? updateInput : projectInput).safeParse(body);
+    if (!existing) {
+      const parsed = projectInput.safeParse(body);
+      if (!parsed.success) return invalid();
+      const checked = verifiedDraft(parsed.data.draft);
+      if (!checked) return invalid();
+      return json(await store.create(userId, parsed.data.name, checked), 201);
+    }
+    const parsed = updateInput.safeParse(body);
     if (!parsed.success) return invalid();
-    const { name, draft } = parsed.data;
+    const { name, draft, revision, approvedScope } = parsed.data;
+    if (revision !== existing.revision) return stale();
     const checked = verifiedDraft(draft);
     if (!checked) return invalid();
-    if (!existing) return json(await store.create(userId, name, checked), 201);
-    if (
-      !("revision" in parsed.data) ||
-      parsed.data.revision !== existing.revision
-    )
-      return stale();
+    if (!scopeApproved(existing.draft, checked, approvedScope))
+      return json(
+        { error: "Review and confirm the new scope before saving." },
+        409,
+      );
     const saved = await store.update(
       userId,
       existing.id,

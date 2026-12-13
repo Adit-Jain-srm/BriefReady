@@ -34,7 +34,12 @@ const btn = (page, name) => page.getByRole("button", { name, exact: true });
 
 async function login(page, index) {
   await setupClerkTestingToken({ page });
-  await page.goto(host + "/app/projects");
+  if (index === 0) {
+    await page.getByRole("link", { name: "Projects", exact: true }).click();
+    await page.waitForURL(host + "/projects");
+  } else {
+    await page.goto(host + "/projects");
+  }
   await clerk.loaded({ page });
   await clerk.signIn({
     page,
@@ -91,11 +96,41 @@ async function exercise(browser, mobile) {
   await page.getByLabel("New project").fill("Studio brief");
   await page.getByRole("checkbox").check();
   await btn(page, "Create project").click();
-  await page.waitForURL("**/app/projects?id=**");
+  await page.waitForURL("**/projects?id=**");
   await page.locator("#ledger-title").waitFor();
   const id = new URL(page.url()).searchParams.get("id");
   const endpoint = "/api/projects/" + id;
   assert.equal(await status(page, endpoint), 200);
+  const readProject = () =>
+    page.evaluate(async (url) => {
+      const res = await fetch(url, {
+        headers: { "X-BriefReady-Session": window.Clerk.session.id },
+      });
+      return res.json();
+    }, endpoint);
+  const created = await readProject();
+  const write = {
+    name: created.name,
+    revision: created.revision,
+    draft: created.draft,
+  };
+  const removed = { ...write, draft: { ...write.draft, result: null } };
+  assert.equal(await status(page, endpoint, "PUT", removed), 409);
+  assert.equal(
+    await status(page, endpoint, "PUT", {
+      ...removed,
+      approvedScope: "0".repeat(64),
+    }),
+    409,
+  );
+  const forged = structuredClone(write);
+  forged.draft.result.requirements.find((r) => r.status === "confirmed").title =
+    "Unrequested mobile app";
+  assert.equal(await status(page, endpoint, "PUT", forged), 400);
+  assert.deepEqual(await readProject(), created);
+  console.log(
+    "Missing or mismatched scope approval and a fabricated claim were rejected without a write.",
+  );
   await login(other, 1);
   for (const [path, method] of [
     ["", "GET"],
@@ -144,6 +179,12 @@ async function exercise(browser, mobile) {
     animations: "disabled",
   });
   await btn(page, "MCP").click();
+  assert.equal(
+    await page
+      .getByRole("link", { name: "Connection guide" })
+      .getAttribute("href"),
+    "https://briefready-mcp.mintlify.site/connect",
+  );
   await btn(page, "Allow read access").click();
   const settings = await page
     .getByRole("dialog")
@@ -154,6 +195,13 @@ async function exercise(browser, mobile) {
   );
   await btn(page, "Close").click();
   await withMcp(env, async (client) => {
+    const before = await readProject();
+    assert.equal(await status(page, endpoint, "PUT", write), 409);
+    assert(
+      (await client.listTools()).tools.every(
+        (t) => t.annotations?.readOnlyHint && t.annotations?.openWorldHint,
+      ),
+    );
     const call = (tool, args = {}) =>
       client.callTool({
         name: "briefready_" + tool,
@@ -174,6 +222,27 @@ async function exercise(browser, mobile) {
       );
       assert(!result.isError, tool + " unavailable");
       assert(!JSON.stringify(result).includes("Owner-only delivery note"));
+      const data = result.structuredContent;
+      if (tool === "analyze")
+        assert(
+          data.requirements.some(
+            (r) =>
+              r.status === "confirmed" &&
+              r.title === "Contact form" &&
+              before.draft.request.slice(r.start, r.end) === r.source_quote,
+          ),
+        );
+      if (tool === "get_gaps")
+        assert(
+          data.commercial.some(
+            (term) => term.id === "deposit" && term.status === "Conflict",
+          ),
+        );
+      if (tool === "get_questions")
+        assert(
+          data.commercial.some((term) => term.question.includes("deposit")),
+        );
+      if (tool === "compare") assert(data.summary.added > 0);
       if (tool === "get_work_pack")
         assert(
           result.structuredContent.tasks.some(
@@ -181,6 +250,7 @@ async function exercise(browser, mobile) {
           ),
         );
     }
+    assert.deepEqual(await readProject(), before);
     await btn(page, "MCP").click();
     await btn(page, "Revoke access").click();
     await btn(page, "Allow read access").waitFor();

@@ -10,7 +10,8 @@ The server returns a complete analysis with rules alone. A configured model can 
 flowchart TD
     Files["PDF, DOCX or image"] -->|Local extraction and OCR| UI["Browser workspace"]
     Text["Pasted request"] --> UI
-    UI <--> Draft[("Local draft")]
+    UI <-->|Autosave| Draft[("Guest draft")]
+    UI <-->|Explicit save| Library[("Named browser projects")]
     UI -->|Text and pages| Server["Next.js analysis API"]
     Server -->|Result| UI
     Server -->|Original evidence| Core["TypeScript verification"]
@@ -71,6 +72,20 @@ Azure can attempt to repair unverifiable quotes before merge. **Recover unused c
 | [Fingerprint](../src/core/snapshot/canonicalize.ts) | SHA-256 over sorted confirmed rows using claim key, category, title, polarity, source quote and intent. IDs, timestamps, offsets, edits to brief prose and commercial answers are outside the hash. |
 | [Comparison](../src/server/usecases/compare.ts) | A reviewed file baseline preserves the source history. Revised text is analysed before the claim-level diff and impact assessment. On a provider mismatch, the comparison uses rules to limit artificial drift while retaining reply evidence. |
 
+## Project navigation and storage
+
+The homepage and workspace link to [Projects](https://briefready-tan.vercel.app/projects) and the [MCP guide](https://briefready-mcp.mintlify.site/). The guide opens in another tab. The [legacy redirect](../next.config.ts) forwards `/app/projects` to `/projects` with the project ID and stage intact.
+
+| Entry point | Persistence | Boundary |
+| --- | --- | --- |
+| `/app` | `localStorage` guest draft | Replaced on a new landing handoff. Clear removes this draft only. |
+| `/projects` on the public site, or `/projects?storage=browser` locally | [IndexedDB](../src/lib/browser-projects.ts) in this browser profile | Explicit saves. Anyone using the profile can open the projects. No Clerk session, project API call or assistant grant is needed for storage. |
+| `/projects` on a Clerk-configured local server | [SQLite via libSQL](../src/server/projects/store.ts) | One signed-in owner, with explicit grants for assistant reads. |
+
+The [library](../src/components/projects/ProjectSpace.tsx) opens a separate workspace for each project. A user may copy the guest draft when creating a project. Subsequent edits never synchronise back to the guest draft. Browser saves check the expected revision and write the summary and draft in one IndexedDB transaction. Listing projects reads only summaries. A bookmark contains an ID, which cannot transfer a browser project to another profile.
+
+Storage choice is separate from analysis. Analysing a browser project still sends text and page metadata to the analysis API. Original file bytes stay on the device. Browser projects can disappear when users clear site data or close a private window.
+
 ## Private projects and MCP
 
 ```mermaid
@@ -86,7 +101,7 @@ sequenceDiagram
         Owner->>UI: Approve or cancel before any write
     end
     opt Save approved
-        UI->>API: Draft, session header and revision
+        UI->>API: Draft, session, revision and approved scope hash
         API->>API: Check Clerk identity and replay evidence
         API->>DB: Match owner, project and revision
         DB-->>API: Advance revision and clear grant, or no match
@@ -107,7 +122,7 @@ sequenceDiagram
 
 - [Configuration](../src/server/projects/config.ts) gates the private page, controls and APIs. The [Clerk proxy](../src/proxy.ts) matches only the private page and project routes. The guest path needs neither Clerk nor a database. Vercel additionally requires a remote libSQL URL and token.
 - [Project handlers](../src/server/projects/http.ts) derive the owner from Clerk and check `X-BriefReady-Session` against the active session. This prevents a tab opened before an account switch from saving into the new account. Project responses are private and uncached.
-- [Save validation](../src/server/projects/validate.ts) checks source pages against the current input, verifies quote offsets and replays confirmed claims with the rules engine. It checks the fingerprint, rebuilds tasks and validates acceptance decisions. Edited prose cannot confirm a claim. The [save prompt](../src/components/projects/ProjectControls.tsx) compares canonical scope before sending the update.
+- [Save validation](../src/server/projects/validate.ts) checks source pages against the current input, verifies quote offsets and replays confirmed claims with the rules engine. It checks the fingerprint, rebuilds tasks and validates acceptance decisions. Edited prose cannot confirm a claim. The [save prompt](../src/components/projects/ProjectControls.tsx) compares canonical scope before sending the update. When it changes, approval sends the SHA-256 digest of that replacement as `approvedScope`. The server recomputes it from verified requirements and rejects missing or mismatched approval with 409. This guards against accidental writes. It does not prove client consent.
 - [The store](../src/server/projects/store.ts) keeps one current draft per project. A conditional SQL update increments its revision and clears any read grant in the same statement. This prevents stale writes. The revision counter is not a history of recoverable drafts.
 
 | Route | Operations | Access |
@@ -117,7 +132,7 @@ sequenceDiagram
 | `/api/projects/[id]/access` | POST issue or replace a grant, DELETE revoke | Owner and current revision |
 | `/api/mcp/context` | POST one tool request | Unexpired bearer token for one saved version |
 
-Missing authentication returns 401 on enabled project routes. A changed session returns 403, an unknown or unowned project returns 404 and a stale revision returns 409. Writes accept JSON up to 3 MB. A disabled configuration hides project routes and denies token reads.
+Missing authentication returns 401 on enabled project routes. A changed session returns 403, an unknown or unowned project returns 404 and a stale revision returns 409. Writes accept JSON up to 3 MB. Without private configuration, the library uses browser storage, the private API returns 404 and the token bridge returns 401.
 
 ### MCP transport
 

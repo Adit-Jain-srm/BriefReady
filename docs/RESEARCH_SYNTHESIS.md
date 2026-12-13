@@ -24,9 +24,9 @@ A clear website specification can still leave payment and cancellation unsettled
 
 ## Why keep a guest draft alongside private projects?
 
-A reviewer can try the full workflow without registering. A single local draft keeps the handoff simple and makes the prototype usable without account infrastructure.
+A reviewer can try the full workflow without registering. The guest draft saves automatically. A separate browser library lets a reviewer name, reopen and edit several briefs without changing that draft.
 
-**Trade-off.** A guest draft can be lost with the browser data. A reviewer who needs to return on another device can sign in with Clerk and save a private copy. Manual saves keep the owner in control of scope changes. Optimistic revision checks protect against overwriting a newer save from another tab.
+**Trade-off.** Clearing site data removes the guest draft and named browser projects. The configured local server also allows a reviewer to sign in with Clerk and save a private copy in SQLite. Manual saves keep the owner in control of scope changes. Optimistic revision checks protect against overwriting a newer save from another tab.
 
 ## Why limit assistant access?
 

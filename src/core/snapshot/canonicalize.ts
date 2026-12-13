@@ -31,9 +31,9 @@ function compareRequirements(
  * Serialize confirmed requirements without volatile IDs, offsets, or metadata.
  */
 export function canonicalizeConfirmedScope(
-  analysis: AnalysisResult,
+  analysis: AnalysisResult | null,
 ): string {
-  const confirmed: CanonicalRequirement[] = analysis.requirements
+  const confirmed: CanonicalRequirement[] = (analysis?.requirements ?? [])
     .filter((requirement) => requirement.status === "confirmed")
     .map((requirement) => ({
       claim_key: requirement.claim_key,

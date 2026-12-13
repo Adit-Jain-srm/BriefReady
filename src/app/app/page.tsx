@@ -1,6 +1,5 @@
 import { ThemeAttribute } from "@/components/ThemeAttribute";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
-import { projectsEnabled } from "@/server/projects/config";
 
 export default function AppPage() {
   return (
@@ -9,7 +8,7 @@ export default function AppPage() {
       className="flex min-h-full flex-1 flex-col bg-paper text-ink"
     >
       <ThemeAttribute theme="workspace" />
-      <WorkspaceShell projectsAvailable={projectsEnabled()} />
+      <WorkspaceShell />
     </div>
   );
 }

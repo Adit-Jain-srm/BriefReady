@@ -13,7 +13,7 @@
 | [December 13 build](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) | Document and image intake, source reconciliation, commercial safeguards and browser verification. |
 | Connected workspaces | Five read-only MCP tools, private projects with Clerk and libSQL, explicit save confirmation and revocable access to one saved version. |
 
-The [current implementation brief](BriefReady_aditjain2005_Implementation.pdf) covers the later work as well as the original build. It is a separate record from the earlier Round 2 submission. The [developer guide](../developer/index.mdx) covers the MCP client. The public website runs in guest mode until production authentication and remote storage are configured.
+The [current implementation brief](BriefReady_aditjain2005_Implementation.pdf) covers the later work as well as the original build. It is a separate record from the earlier Round 2 submission. The [developer guide](../developer/index.mdx) covers the MCP client. The [public library](https://briefready-tan.vercel.app/projects) uses browser storage. Clerk sign-in and project grants run on the configured local server.
 
 ## Reproduce the checks
 
@@ -31,28 +31,33 @@ npm run build
 
 | Check | Observed result at the reviewed build |
 | --- | --- |
-| [Vitest suites](../tests) | 262 tests passed across 44 files. |
+| [Vitest suites](../tests) | 263 tests passed across 44 files. |
 | [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
 | Static checks and production build | Type checking, lint and the Next.js production build passed. |
 | [MCP stdio](../scripts/verify-mcp.mjs) | An SDK client discovered five tools and checked their read-only annotations, excerpts, risk, comparison, tasks and input errors. |
 
 ## Browser checks
 
-Run these **sequentially** after the production build. Each starts and stops a local server on `127.0.0.1:4193`. Install Chrome or set `CHROME_PATH` to a Chromium executable. The default runs force rules-only analysis at 1440 × 900 and 375 × 812. The phone viewport requests reduced motion.
+Run these **sequentially** after the production build. Each starts and stops a local server on port 4193. The navigation and private checks use `localhost`. Install Chrome or set `CHROME_PATH` to a Chromium executable. The default runs force rules-only analysis at 1440 × 900 and 375 × 812. The phone viewport requests reduced motion.
 
 ```sh
+npm run verify:navigation
 npm run verify:intake
 npm run verify:commercial
 ```
 
 | Scenario | Observed result |
 | --- | --- |
+| [Project navigation](../scripts/verify-navigation.mjs) | The homepage and workspace exposed both links. The previous project URL preserved its ID and stage. Copies, blank projects, edits and deletes survived navigation without changing the original guest draft. |
+| Browser storage | An older tab could not overwrite a more recent revision. A separate profile could not open the bookmarked project. Cancelling preserved a blank project and approval saved the analysed request. |
 | [File intake](../scripts/verify-intake.mjs) | Four files produced seven source locations. Three excerpts supported the contact form. The newer budget superseded $5,000. The conflicting dates and dashboard stayed outside the initial fingerprint. |
 | Replies and comparison | A 35% deposit and June 20 deadline persisted after reload. The dashboard dispute stayed open. Cancelling adoption retained the files. Confirming replacement cleared the attachments. |
 | [Commercial review](../scripts/verify-commercial.mjs) | The separate paste-only case went from five open terms to four after the deposit answer. A tentative cancellation stayed open. Specific answers brought all nine terms to Stated. |
 | Downloads | The checks parsed TXT, DOCX and PDF content for commercial decisions and file evidence. |
 
-Screenshots, example documents and parsed results are written under `test-results/intake/` and `test-results/commercial/`. These local outputs are ignored by Git. The [demo pack](demo/briefready-sources.zip) contains just the four synthetic inputs used by the intake scenario.
+See the [browser project list](demo/browser-projects.png) and [private library](demo/projects.png). Run `npm run verify:navigation -- --public` to exercise the deployed site with a fresh browser profile. This opens the Mintlify guide and sends synthetic requests to the live analysis provider. It creates and deletes only local test projects.
+
+Screenshots, example documents and parsed results are written under `test-results/navigation/`, `test-results/intake/` and `test-results/commercial/`. These local outputs are ignored by Git. The [demo pack](demo/briefready-sources.zip) contains just the four synthetic inputs used by the intake scenario.
 
 ### Private projects
 
@@ -60,6 +65,7 @@ Configure a [Clerk development instance](../README.md#save-a-private-project) be
 
 - The owner copied a browser draft, edited and renamed it, then reloaded the saved brief. Anonymous access returned 401. The second account could neither find the project in its list nor open, update, delete or authorise it.
 - All five tools read the saved project without disclosing an edited private note. After revocation the same client could no longer read the work pack.
+- The owner API rejected missing or mismatched scope approval with 409 and an invented requirement with 400. The original project stayed unchanged.
 - Cancelling a scope change preserved the prior request. Approving it saved the new request. Deletion removed the project and left the original browser draft intact.
 - [Storage tests](../tests/projects/projects.test.ts) cover reopening the database, stale revisions, grant expiry, replacement and invalidation on save, evidence validation and the Vercel configuration guard.
 

@@ -10,7 +10,12 @@ import { hashCanonical } from "@/core/snapshot/hash-node";
 import { createEmptyDraft, draftV2Schema } from "@/lib/storage";
 import { projectEdited } from "@/lib/projects";
 import { createProjectStore } from "@/server/projects/store";
-import { projectInput, verifiedDraft } from "@/server/projects/validate";
+import {
+  projectInput,
+  scopeApproved,
+  verifiedDraft,
+} from "@/server/projects/validate";
+import { hashConfirmedScope } from "@/lib/snapshot-hash";
 import { projectResult } from "@/mcp/tools";
 import { projectsEnabled } from "@/server/projects/config";
 
@@ -113,6 +118,29 @@ describe("private project SQL boundaries", () => {
 });
 
 describe("evidence in a private draft", () => {
+  it("binds a scope change to the approved replacement including clearing all claims", async () => {
+    const before = sample();
+    const changed = analyzeRequest(
+      "Build an online shop with login and a dashboard.",
+    );
+    const after = {
+      ...before,
+      result: changed,
+      request: changed.original_request,
+    };
+    expect(scopeApproved(before, before)).toBe(true);
+    expect(scopeApproved(before, after)).toBe(false);
+    expect(
+      scopeApproved(before, after, await hashConfirmedScope(before.result)),
+    ).toBe(false);
+    expect(
+      scopeApproved(before, after, await hashConfirmedScope(changed)),
+    ).toBe(true);
+    expect(scopeApproved(before, createEmptyDraft())).toBe(false);
+    expect(
+      scopeApproved(before, createEmptyDraft(), await hashConfirmedScope(null)),
+    ).toBe(true);
+  });
   it("rejects false citations even on unconfirmed rows returned by MCP", () => {
     const draft = sample();
     const row = draft.result.requirements.find((r) => r.status === "missing")!;

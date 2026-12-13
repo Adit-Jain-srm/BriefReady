@@ -7,6 +7,7 @@ import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Pause, Play } from "@phosphor-icons/react";
 import { Brand } from "@/components/Brand";
+import { ProjectLinks } from "@/components/ProjectLinks";
 import { TraceField } from "./TraceField";
 import { StageTour } from "./StageTour";
 import {
@@ -125,6 +126,7 @@ export function LandingFilm() {
       <header className="landing-frame masthead">
         <Brand />
         <nav aria-label="Main">
+          <ProjectLinks />
           {!reducedMotion && (
             <button
               type="button"

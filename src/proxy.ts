@@ -15,5 +15,5 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
 
 // No third-party authentication requests on the guest path.
 export const config = {
-  matcher: ["/app/projects/:path*", "/api/projects/:path*"],
+  matcher: ["/projects/:path*", "/api/projects/:path*"],
 };

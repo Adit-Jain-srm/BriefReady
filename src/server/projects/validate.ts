@@ -21,7 +21,27 @@ export const projectInput = z.strictObject({
 export const revisionInput = z.strictObject({
   revision: z.number().int().positive(),
 });
-export const updateInput = projectInput.extend(revisionInput.shape);
+export const updateInput = projectInput.extend({
+  ...revisionInput.shape,
+  approvedScope: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
+});
+
+// The owner must explicitly acknowledge the scope of the exact replacement.
+// Revision checks separately prevent an approval from overwriting a newer save.
+export function scopeApproved(
+  previous: DraftV2,
+  next: DraftV2,
+  approval?: string,
+) {
+  const proposed = canonicalizeConfirmedScope(next.result);
+  return (
+    canonicalizeConfirmedScope(previous.result) === proposed ||
+    approval === hashCanonical(proposed)
+  );
+}
 
 const evidenceKey = (r: Requirement) =>
   JSON.stringify([

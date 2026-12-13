@@ -5,36 +5,81 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Brand } from "@/components/Brand";
+import { McpGuide } from "@/components/ProjectLinks";
+import { browserProjects } from "@/lib/browser-projects";
 import { WorkspaceShell } from "@/components/workspace/WorkspaceShell";
 import { createEmptyDraft, loadDraft } from "@/lib/storage";
 import type { Project, ProjectSummary } from "@/lib/projects";
-import { errorText, projectApi, type ProjectApi } from "./api";
+import { errorText, projectApi, projectUrl, type ProjectApi } from "./api";
 import { ProjectControls } from "./ProjectControls";
 
 export function ProjectSpace({ id }: { id?: string }) {
   const { isLoaded, isSignedIn, sessionId } = useAuth();
+  const api = useMemo(
+    () => (sessionId ? projectApi(sessionId) : null),
+    [sessionId],
+  );
   if (!isLoaded)
     return (
       <p role="status" className="m-auto p-8">
         Checking your account…
       </p>
     );
-  if (!isSignedIn)
+  if (!isSignedIn || !api)
     return (
       <main className="mx-auto flex min-h-screen max-w-full flex-col items-center justify-center gap-5 px-3 py-8">
-        <Brand />
+        <Link href="/">
+          <Brand />
+        </Link>
         <h1 className="font-display text-3xl">Sign in for private projects</h1>
-        <SignIn routing="hash" fallbackRedirectUrl="/app/projects" />
+        <SignIn
+          routing="hash"
+          fallbackRedirectUrl={projectUrl("private", id)}
+        />
+        <Link
+          className="underline"
+          href={projectUrl("browser")}
+          prefetch={false}
+        >
+          Browser projects
+        </Link>
         <Link className="underline" href="/app">
           Continue with browser draft
         </Link>
+        <McpGuide />
       </main>
     );
-  return <Library key={sessionId + ":" + id} sessionId={sessionId} id={id} />;
+  return (
+    <Library key={sessionId + ":" + id} api={api} id={id} privateAvailable />
+  );
 }
 
-function Library({ sessionId, id }: { sessionId: string; id?: string }) {
-  const api = useMemo(() => projectApi(sessionId), [sessionId]);
+export function BrowserProjects({
+  id,
+  privateAvailable,
+}: {
+  id?: string;
+  privateAvailable: boolean;
+}) {
+  return (
+    <Library
+      key={id}
+      api={browserProjects}
+      id={id}
+      privateAvailable={privateAvailable}
+    />
+  );
+}
+
+function Library({
+  api,
+  id,
+  privateAvailable,
+}: {
+  api: ProjectApi;
+  id?: string;
+  privateAvailable: boolean;
+}) {
   const [data, setData] = useState<Project | ProjectSummary[]>();
   const [error, setError] = useState("");
 
@@ -56,7 +101,7 @@ function Library({ sessionId, id }: { sessionId: string; id?: string }) {
     return (
       <main className="m-auto space-y-4 p-8">
         <p role="alert">{error}</p>
-        <Link href="/app/projects" className="underline">
+        <Link href={projectUrl(api.kind)} className="underline">
           My projects
         </Link>
         <Link href="/app" className="ml-4 underline">
@@ -67,26 +112,32 @@ function Library({ sessionId, id }: { sessionId: string; id?: string }) {
   if (!data)
     return (
       <p role="status" className="m-auto p-8">
-        Opening private projects…
+        Opening projects…
       </p>
     );
   if (!Array.isArray(data))
     return (
       <WorkspaceShell
-        privateDraft={data.draft}
+        projectDraft={data.draft}
+        projectKind={api.kind}
         controls={<ProjectControls project={data} api={api} />}
       />
     );
-  return <ProjectList initial={data} api={api} />;
+  return (
+    <ProjectList initial={data} api={api} privateAvailable={privateAvailable} />
+  );
 }
 
 function ProjectList({
   initial,
   api,
+  privateAvailable,
 }: {
   initial: ProjectSummary[];
   api: ProjectApi;
+  privateAvailable: boolean;
 }) {
+  const connected = api.kind === "private";
   const router = useRouter();
   const [items, setItems] = useState(initial);
   const [error, setError] = useState("");
@@ -102,7 +153,7 @@ function ProjectList({
           "Your browser draft is empty. Start a blank project or analyse a request first.",
         );
       const project = await api.create(String(form.get("name")).trim(), draft);
-      router.push("/app/projects?id=" + project.id);
+      router.push(projectUrl(api.kind, project.id));
     } catch (err) {
       setError(errorText(err));
       setBusy(false);
@@ -112,7 +163,8 @@ function ProjectList({
   async function remove(item: ProjectSummary) {
     if (
       !window.confirm(
-        `Delete “${item.name}” and its saved brief? This also revokes MCP access.`,
+        `Delete “${item.name}” and its saved brief?` +
+          (connected ? " This also revokes MCP access." : ""),
       )
     )
       return;
@@ -129,17 +181,36 @@ function ProjectList({
   }
   return (
     <main className="projects mx-auto w-full max-w-4xl px-4 pb-16 sm:px-8">
-      <header className="flex items-center justify-between gap-2 border-b border-line py-5">
-        <Brand />
-        <Link href="/app" className="ml-auto mr-3 text-sm underline">
-          Browser draft
+      <header className="flex flex-wrap items-center justify-between gap-x-4 border-b border-line py-3">
+        <Link className="mr-auto" href="/">
+          <Brand />
         </Link>
-        <UserButton />
+        <nav className="library-links" aria-label="Project navigation">
+          <Link href="/app" className="project-link">
+            Browser draft
+          </Link>
+          <McpGuide />
+        </nav>
+        {connected && <UserButton />}
       </header>
-      <h1 className="font-display mt-10 text-5xl">Private projects</h1>
+      <div className="mt-10 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="font-display text-[clamp(2.5rem,12vw,3rem)] leading-none">
+          {connected ? "Private projects" : "Browser projects"}
+        </h1>
+        {privateAvailable && (
+          <Link
+            href={projectUrl(connected ? "browser" : "private")}
+            prefetch={false}
+            className="project-link"
+          >
+            {connected ? "Browser projects" : "Private projects"}
+          </Link>
+        )}
+      </div>
       <p className="mt-2 text-muted">
-        Only your account can open these briefs. Your browser draft stays
-        separate.
+        {connected
+          ? "Only your account can open these briefs. Your browser draft stays separate."
+          : "These projects stay in this browser. Anyone using this profile can open them. Export a copy before clearing site data."}
       </p>
       <form
         action={create}
@@ -173,8 +244,10 @@ function ProjectList({
         </label>
         {copy && (
           <p className="text-sm text-muted">
-            This saves a private copy on the server. The original browser draft
-            stays on this device.
+            {connected
+              ? "This saves a private copy on the server."
+              : "This saves a separate copy in this browser."}{" "}
+            Your original draft stays unchanged.
           </p>
         )}
       </form>
@@ -199,7 +272,7 @@ function ProjectList({
           <Link
             className="min-w-0 flex-1 py-1 hover:underline"
             prefetch={false}
-            href={"/app/projects?id=" + item.id}
+            href={projectUrl(api.kind, item.id)}
           >
             <strong className="block truncate">{item.name}</strong>
             <span className="text-sm text-muted">

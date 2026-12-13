@@ -4,7 +4,7 @@
 
 **The decision to watch** is whether a freelancer can accept a budget revision without silently accepting a different deposit, launch date or dashboard requirement.
 
-Use a private window with browser storage enabled. The app keeps one local draft. Starting a new request from the landing page replaces that draft.
+Use a private window with browser storage enabled. Starting a request from the landing page replaces the guest draft. Named projects remain separate.
 
 ## 1. Bring four sources together
 
@@ -58,6 +58,12 @@ Build a website with a contact form. Budget $5900. Launch by June 20. Payment te
 ```
 
 Expect **five open commercial terms**. Use **Answer in Resolve** on Deposit. Enter `35%` for Deposit and `TBD` for Cancellation, then apply. Four terms stay open, including cancellation. The project readiness score stays the same.
+
+## Reopen the brief on the public site
+
+1. From the workspace, follow **Projects** to the [browser library](https://briefready-tan.vercel.app/projects). Enter a name, tick **Copy my browser draft** and select **Create project**.
+2. Edit the name or a section under **Brief**, choose **Save changes**, then reload. Select **My projects** to reopen the copy or **Browser draft** to return to the original.
+3. Open **MCP docs**. The [Mintlify guide](https://briefready-mcp.mintlify.site/) opens in a separate tab. Only the local private workspace can issue a token for a saved project.
 
 ## Optional local demonstration of private projects
 

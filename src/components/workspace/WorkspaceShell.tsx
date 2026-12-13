@@ -2,13 +2,21 @@
 
 import { focusWorkspace } from "./focus";
 
-import { Suspense, useCallback, useEffect, useRef, type ReactNode } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  type ReactNode,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { WORKSPACE_STAGES } from "@/lib/stages";
 import { ArrowRight, Trash } from "@phosphor-icons/react";
 import { SfxMuteToggle } from "@/components/SfxMuteToggle";
 import { Brand } from "@/components/Brand";
+import { McpGuide, ProjectLinks } from "@/components/ProjectLinks";
+import { projectUrl, type ProjectApi } from "@/components/projects/api";
 import type { DraftV2, WorkspaceStage } from "@/lib/storage";
 import { EvidenceArchive } from "./EvidenceArchive";
 import { StageRail } from "./StageRail";
@@ -19,9 +27,13 @@ import { ProtectStage } from "./stages/ProtectStage";
 import { ResolveStage } from "./stages/ResolveStage";
 import { BriefStage } from "./stages/BriefStage";
 
-type ShellProps = { projectsAvailable?: boolean; privateDraft?: DraftV2; controls?: ReactNode };
+type ShellProps = {
+  projectKind?: ProjectApi["kind"];
+  projectDraft?: DraftV2;
+  controls?: ReactNode;
+};
 
-function WorkspaceInner({ projectsAvailable, privateDraft, controls }: ShellProps) {
+function WorkspaceInner({ projectKind, projectDraft, controls }: ShellProps) {
   const searchParams = useSearchParams();
   const { state, dispatch, clearAll } = useWorkspace();
   const stageParam = searchParams.get("stage");
@@ -92,42 +104,54 @@ function WorkspaceInner({ projectsAvailable, privateDraft, controls }: ShellProp
       <header className="border-b border-line bg-paper">
         <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-6 md:py-3">
           <div className="flex items-center gap-4">
-            {privateDraft ? (
+            {projectKind ? (
               // Use document navigation so unsaved edits trigger the same warning as My projects.
-              <a href="/app/projects" className="inline-flex min-h-11 items-center hover:underline"><Brand /></a>
+              <a
+                href={projectUrl(projectKind)}
+                className="inline-flex min-h-11 items-center hover:underline"
+              >
+                <Brand />
+              </a>
             ) : (
-              <Link href="/" className="inline-flex min-h-11 items-center hover:underline"><Brand /></Link>
-            )}
-            <h1 className="sr-only sm:not-sr-only sm:border-l sm:border-line sm:pl-4 sm:text-sm sm:text-muted">
-              Project workspace
-            </h1>
-          </div>
-          <div className="flex items-center gap-1 whitespace-nowrap sm:gap-3">
-            {projectsAvailable && (
-              <Link href="/app/projects" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm font-bold text-brand hover:underline">
-                Projects
+              <Link
+                href="/"
+                className="inline-flex min-h-11 items-center hover:underline"
+              >
+                <Brand />
               </Link>
             )}
+            <h1 className="sr-only lg:not-sr-only lg:border-l lg:border-line lg:pl-4 lg:text-sm lg:text-muted">
+              {projectKind === "browser"
+                ? "Browser project"
+                : projectKind === "private"
+                  ? "Private project"
+                  : "Project workspace"}
+            </h1>
+          </div>
+          <div className="workspace-actions flex items-center gap-1 whitespace-nowrap sm:gap-3">
+            {projectDraft ? <McpGuide /> : <ProjectLinks />}
             <SfxMuteToggle />
-            {!privateDraft && <button
-              type="button"
-              disabled={state.importing}
-              onClick={() => {
-                if (
-                  typeof window !== "undefined" &&
-                  !window.confirm(
-                    "Clear the workspace? Request, ledger, and drafts will be discarded.",
-                  )
-                ) {
-                  return;
-                }
-                clearAll();
-              }}
-              className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 py-2 text-sm text-muted transition hover:border-ink hover:text-ink active:scale-[0.98]"
-            >
-              <Trash size={16} />
-              Clear
-            </button>}
+            {!projectDraft && (
+              <button
+                type="button"
+                disabled={state.importing}
+                onClick={() => {
+                  if (
+                    typeof window !== "undefined" &&
+                    !window.confirm(
+                      "Clear the workspace? Request, ledger, and drafts will be discarded.",
+                    )
+                  ) {
+                    return;
+                  }
+                  clearAll();
+                }}
+                className="inline-flex min-h-11 items-center gap-1.5 border border-line px-3 py-2 text-sm text-muted transition hover:border-ink hover:text-ink active:scale-[0.98]"
+              >
+                <Trash size={16} />
+                Clear
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -186,7 +210,13 @@ function WorkspaceInner({ projectsAvailable, privateDraft, controls }: ShellProp
             LLM proposes · Verification engine decides · You retain final
             control
           </span>
-          <span>{privateDraft ? "Private project · Save changes to keep edits" : "Guest draft · Saved in this browser"}</span>
+          <span>
+            {projectKind === "private"
+              ? "Private project · Save changes to keep edits"
+              : projectKind === "browser"
+                ? "Browser project · Save changes to keep edits"
+                : "Guest draft · Saved in this browser"}
+          </span>
         </div>
       </footer>
     </div>
@@ -211,7 +241,10 @@ function WorkspaceShellWithParams(props: ShellProps) {
   const searchParams = useSearchParams();
   const initialStage = parseStageParam(searchParams.get("stage"));
   return (
-    <WorkspaceProvider initialStage={initialStage} privateDraft={props.privateDraft}>
+    <WorkspaceProvider
+      initialStage={initialStage}
+      projectDraft={props.projectDraft}
+    >
       <WorkspaceInner {...props} />
     </WorkspaceProvider>
   );

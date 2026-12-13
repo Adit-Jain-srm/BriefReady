@@ -2,7 +2,7 @@ import { canonicalizeConfirmedScope } from "@/core/snapshot/canonicalize";
 import type { AnalysisResult } from "@/core/domain";
 
 export async function hashConfirmedScope(
-  analysis: AnalysisResult,
+  analysis: AnalysisResult | null,
 ): Promise<string> {
   const canonical = canonicalizeConfirmedScope(analysis);
   const data = new TextEncoder().encode(canonical);

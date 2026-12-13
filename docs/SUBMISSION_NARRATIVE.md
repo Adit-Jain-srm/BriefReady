@@ -60,13 +60,13 @@ Files stay in the browser. Extracted text and source metadata reach the server. 
 
 ### Evidence and disclosure
 
-The connected workspace release passed 262 tests across 44 files. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
+The connected workspace release passed 263 tests across 44 files. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
 
 Significant AI coding assistance was used in design and implementation. This review includes changes through 13 December 2026, after the original Round 2 build.
 
 ## Private projects and MCP
 
-A reviewer can work as a guest or sign in with Clerk to save a private project. Copying the browser draft is optional. Saving a change to confirmed scope requires a separate confirmation.
+The public site saves named projects in the current browser profile. The local server also supports private projects with Clerk. Copying the guest draft is optional. Changes to confirmed scope require separate approval.
 
 ![The local project library after a reviewer copied, edited and reopened a synthetic studio brief.](demo/projects.png)
 
@@ -76,4 +76,4 @@ Five read-only Model Context Protocol tools analyse requests, identify gaps, ret
 
 ### What we verified
 
-In a local test with two Clerk accounts, only the owner could open or change the project. All five tools worked with the grant and a repeat call failed after revocation. The public demo stays in guest mode until production Clerk and database settings are supplied.
+Only the owner could open or change a private project in a two-account test. All five tools worked with the grant and a repeat call failed after revocation. Browser tests covered project reloads and rejected stale writes.

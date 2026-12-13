@@ -8,7 +8,9 @@ The landing page shows one annotated request under a desk light. A handwritten n
 
 ## Private workspace
 
-The optional **Projects** link opens a [separate library](docs/demo/projects.png). Inside a private project, keep the same four stages and show the name, save state and **Save changes** together. Open assistant access in a dialog. Explain what the token reveals before issuing it and clear it on close.
+Keep **Projects** and **MCP docs** visible on the homepage and in the guest workspace. On narrow screens, use a second row so the primary workspace action and motion controls remain reachable. Label [browser storage](docs/demo/browser-projects.png) and [private storage](docs/demo/projects.png) explicitly.
+
+Inside either type of project, keep the same four stages and show the name, save state and **Save changes** together. Open assistant access in a dialog only for signed-in private projects. Explain what the token reveals before issuing it and clear it on close.
 
 ## Tokens
 

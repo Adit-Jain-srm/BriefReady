@@ -22,9 +22,11 @@ One guest draft, including extracted text and replies, lives in this browser. Us
 
 ## Private projects and assistant access
 
-When enabled, **Projects** opens a separate Clerk sign-in. Start with a blank project or explicitly copy the guest draft, including its extracted text and replies. Each project has one owner. Private edits stay in the open tab until **Save changes**. Reanalyse changed inputs before saving. If the confirmed requirements differ, the app asks before replacing the saved version. Open a stale project again to see the latest version.
+The [public Projects page](https://briefready-tan.vercel.app/projects) saves named projects to IndexedDB in the current browser profile. Anyone using that profile can open them. The guest draft remains separate. Clearing site data removes both. The **MCP docs** link opens the [developer guide](https://briefready-mcp.mintlify.site/) in a new tab.
 
-**MCP** lets an owner grant read access to one saved analysis. Anyone holding the token can read its quotes, scope decisions, open questions and tasks for up to an hour. Saving any change, issuing another token, revoking access or deleting the project ends future reads. An assistant may retain data it already received. Only connect trusted clients.
+On a configured local server, **Projects** opens a separate Clerk sign-in. Choose **Browser projects** to use device storage without signing in. Start with a blank project or explicitly copy the guest draft, including its extracted text and replies. Each project has one owner. Private edits stay in the open tab until **Save changes**. Reanalyse changed inputs before saving. If the confirmed requirements differ, the app asks before replacing the saved version. Open a stale project again to see the latest version.
+
+In a private project, **MCP** lets an owner grant read access to one saved analysis. Anyone holding the token can read its quotes, scope decisions, open questions and tasks for up to an hour. Saving any change, issuing another token, revoking access or deleting the project ends future reads. An assistant may retain data it already received. Only connect trusted clients.
 
 Tools can compare a proposed request. The reviewer decides whether to adopt it in **Protect** and save it. See the [developer guide](developer/index.mdx) for local, text-only usage and [project access](developer/connect.mdx) for the connected path.
 
