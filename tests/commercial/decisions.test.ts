@@ -23,6 +23,51 @@ function term(id: TermId, ...parts: string[]) {
 
 describe("commercial decisions stay bound to their own terms", () => {
   it.each([
+    ["cancellation", "Cancellation fee $500 or $750."],
+    ["cancellation", "Cancellation fee USD 500 to USD 750."],
+    ["deposit", "Deposit $500 or $750."],
+    ["deposit", "Deposit USD 500–USD 750."],
+    ["cancellation", "Cancel the $5000 contract."],
+    ["cancellation", "A $5000 project with cancellation terms."],
+  ] as const)("leaves %s open for %s", (id, text) => {
+    const row = term(id, text);
+    expect(row.status).toBe("Unclear");
+    expect(row.question).toBeTruthy();
+    expect(checkCommercialAnswer(id, text)).toBeFalsy();
+    const analysis = analyzeRequest(text);
+    expect(
+      JSON.stringify(projectResult("briefready_get_gaps", analysis)),
+    ).toContain(row.question);
+    expect(commercialLines(analysis.commercial).join(" ")).toContain("Unclear");
+  });
+
+  it("distinguishes a cancellation fee from the contract total and deposit", () => {
+    const terms = "The $5000 contract has a $500 cancellation fee.";
+    expect(checkCommercialAnswer("cancellation", terms)).toBe("$500");
+    expect(term("cancellation", terms, "Cancellation fee $500.").status).toBe(
+      "Stated",
+    );
+    expect(
+      checkCommercialAnswer("deposit", "If cancelled pay $500."),
+    ).toBeFalsy();
+    expect(
+      checkCommercialAnswer("cancellation", "If cancelled pay $500."),
+    ).toBe("$500");
+    expect(checkCommercialAnswer("cancellation", "Cancellation is $500.")).toBe(
+      "$500",
+    );
+    expect(
+      checkCommercialAnswer(
+        "cancellation",
+        "Cancel the $5000 contract for a $500 fee.",
+      ),
+    ).toBe("$500");
+    expect(
+      checkCommercialAnswer("deposit", "20% deposit, 80% on delivery."),
+    ).toBe("20%");
+  });
+
+  it.each([
     ["No cancellation fee.", "Cancellation fee $500."],
     ["Cancellation fee $750.", "Cancellation fee $500."],
     ["Cancellation fee 25%.", "Cancellation fee 40%."],

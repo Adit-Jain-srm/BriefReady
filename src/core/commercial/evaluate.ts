@@ -170,7 +170,11 @@ export function checkCommercialAnswer(id: TermId, answer: string) {
   if (!decision) return false;
   const values = new Set<string>();
   for (const part of clauses(answer)) {
-    const value = recognize(id, normalize(part.text), true)?.value;
+    const text = normalize(part.text);
+    // A second clause such as "80% on delivery" describes payment timing,
+    // not another proposed deposit.
+    const inheritTopic = id !== "deposit" || !hasTopic(text);
+    const value = recognize(id, text, inheritTopic)?.value;
     if (typeof value === "string") values.add(value);
   }
   // The entire reply can contain a project total alongside a deposit.

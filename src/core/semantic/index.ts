@@ -13,30 +13,43 @@ export function hasHedge(text: string): boolean {
   return HEDGE_PATTERNS.some((re) => re.test(text));
 }
 
-// In "don't remove the dashboard" the negation applies to the removal.
-export function retainsFeature(prefix: string): boolean {
-  const removal =
-    /\b(?:not|never|don['’]t|mustn['’]t)\s+(?:remove|drop|omit|exclude)\s+/i.exec(
-      prefix,
-    );
-  if (!removal) return false;
+// Read the nearest removal verb. Each "do not remove" starts a new list.
+export function featureRemoval(prefix: string) {
+  const actions = prefix.matchAll(
+    /\b(?:(not|never|don['’]t|mustn['’]t)\s+)?(remove|drop|omit|exclude)\s+/gi,
+  );
+  const removal = Array.from(actions).at(-1);
+  if (!removal) return;
   const list = prefix.slice(removal.index + removal[0].length);
-  // A second action or negation ends the list of things to keep.
-  if (/\b(?:no|not|without|remove|drop|omit|exclude|but|instead)\b/i.test(list))
-    return false;
-  return (
-    /^(?:(?:the|our|this|a|an)\s+)?(?:(?:existing|current)\s+)?$/i.test(list) ||
-    /(?:,|\b(?:and|or))\s+(?:(?:the|our|this|a|an)\s+)?(?:(?:existing|current)\s+)?$/i.test(
+  if (
+    /[;.!?\n]|\b(?:no|not|without|but|instead|add|include|keep|retain|build)\b/i.test(
       list,
     )
-  );
+  )
+    return;
+  if (
+    !/(?:^|(?:,|\b(?:and|or))\s+)(?:(?:the|our|this|a|an)\s+)?(?:(?:existing|current)\s+)?$/i.test(
+      list,
+    )
+  )
+    return;
+  if (removal[1]) return "keep";
+  // An exclusion in a second source can disagree without revising the first.
+  return removal[2].toLowerCase() === "exclude" ? "exclude" : "remove";
 }
 
-export function isLocallyNegated(clause: string, quote: string): boolean {
+export function isLocallyNegated(
+  clause: string,
+  quote: string,
+  isFeature = false,
+): boolean {
   const idx = clause.toLowerCase().indexOf(quote.toLowerCase());
   if (idx === -1) {
     return NEGATION_PATTERNS.some((re) => re.test(clause));
   }
+  const removal = featureRemoval(clause.slice(0, idx));
+  if (removal === "keep") return false;
+  if (isFeature && removal) return true;
   const windowStart = Math.max(0, idx - 48);
   const prefix = clause.slice(windowStart, idx);
   const butIdx = Math.max(
@@ -44,8 +57,10 @@ export function isLocallyNegated(clause: string, quote: string): boolean {
     prefix.toLowerCase().lastIndexOf(" however "),
     prefix.toLowerCase().lastIndexOf(" except "),
   );
-  const scan = butIdx >= 0 ? prefix.slice(butIdx) : prefix;
-  return !retainsFeature(scan) && NEGATION_PATTERNS.some((re) => re.test(scan));
+  const scan = (butIdx >= 0 ? prefix.slice(butIdx) : prefix)
+    .split(/\band\s+(?=(?:include|add|keep|retain|build)\b)/i)
+    .at(-1)!;
+  return NEGATION_PATTERNS.some((re) => re.test(scan));
 }
 
 export interface SemanticDecision {
@@ -73,7 +88,11 @@ export function applySemanticChecks(
     };
   }
 
-  const negated = isLocallyNegated(clause, span.quote);
+  const negated = isLocallyNegated(
+    clause,
+    span.quote,
+    candidate.category === "feature",
+  );
   if (negated || polarity === "exclude") {
     return {
       status: "excluded",

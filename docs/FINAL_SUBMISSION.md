@@ -57,7 +57,7 @@ Round 2 took a pasted request through analysis, clarification, an editable brief
 
 ## Verification
 
-The release passed **299 tests across 46 files**, including 9 labelled fixtures and 2 evaluation harness checks. The 11 evaluation checks also passed separately. Strict lint, TypeScript and the Next.js production build passed on Node.js 24. The [test record](PROGRESS.md) lists commands, setup and expected results.
+The 14 December review passed **312 tests across 46 files**, including 9 labelled fixtures and 2 evaluation harness checks. The 13 December PDF records the original 299 tests. The 13 additional cases cover instructions to keep or remove features and disputed commercial terms. The 11 evaluation checks also passed separately. Strict lint, TypeScript and the Next.js production build passed on Node.js 24. The [test record](PROGRESS.md) lists commands, setup and expected results.
 
 | Journey | Observed result |
 | --- | --- |

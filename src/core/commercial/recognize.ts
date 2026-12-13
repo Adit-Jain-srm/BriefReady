@@ -51,6 +51,12 @@ const excluded =
   /\b(?:none|excluded|(?:not|isn[’']t) (?:included|required|needed|applicable|provided|offered)|out of scope|waived|n\/a)\b/;
 const money =
   /(?:[$₹€£]|\b(?:usd|inr|eur|gbp))\s*\d[\d,.]*|\b\d[\d,.]*\s*(?:usd|inr|eur|gbp|dollars|rupees)\b/;
+const amounts = new RegExp(
+  money.source + "|" + /\b\d+(?:\.\d+)?\s*%/.source,
+  "g",
+);
+const amountOptions =
+  /\d(?:%|\s*(?:usd|inr|gbp|eur|dollars|rupees))?\s*(?:or|to|[-–—/])\s*(?:[$₹€£]|usd|inr|gbp|eur)?\s*\d/;
 const actor =
   /\b(?:we|you|us|me|i|our team|client|customer|designer|creator|developer|agency|freelancer|contractor|vendor|buyer|author|provider)\b/;
 const duration =
@@ -145,6 +151,33 @@ function commercialAmount(s: string) {
   return number ? currency + number : "0";
 }
 
+function cancellationAmount(s: string, reply: boolean) {
+  // In "the $5000 contract has a $500 cancellation fee" only the second
+  // amount belongs to cancellation. A bare amount needs a direct question.
+  const otherTerm = /\b(?:refund\w*|deposit|balance)\b/.test(s);
+  for (const amount of s.matchAll(amounts)) {
+    const end = amount.index + amount[0].length;
+    const before = s.slice(Math.max(0, amount.index - 60), amount.index).trim();
+    const after = s.slice(end, end + 60).trim();
+    const bare = reply && !before && /^[.!]?$/.test(after);
+    const explicit =
+      /\b(?:cancellation|termination|kill)(?: (?:fees?|charges?|penalty))?\s*(?:of|is|:|=)?$/.test(
+        before,
+      ) ||
+      /^(?:cancellation|termination|kill) (?:fees?|charges?|penalty)\b/.test(
+        after,
+      );
+    const linked =
+      /\b(?:pay|paid|charge[ds]?|fees?|penalty|due|payable|costs?)\s*(?:of|is|:)?$/.test(
+        before,
+      ) ||
+      /^(?:fees?|charges?|penalty|(?:on|upon|for) cancellation)\b/.test(after);
+    if (bare || explicit || (linked && !otherTerm))
+      return commercialAmount(amount[0]);
+  }
+  return false;
+}
+
 function revisions(s: string, reply: boolean) {
   if (
     /\b(?:unlimited|unlimited rounds|as many as needed|no (?:limit|cap)|uncapped)\b/.test(
@@ -233,20 +266,15 @@ function assess(id: TermId, s: string, reply: boolean) {
             s,
           ))
       );
-    case "cancellation":
+    case "cancellation": {
       if (
         /\b(?:no (?:cancellation |kill |termination )?(?:fees?|charges?)|(?:fees?|charges?) (?:is |are )?(?:waived|0(?!\d|\.\d))|free cancellation|cancellation is free)\b/.test(
           s,
         )
       )
         return "0";
-      if (
-        /\b(?:cancellation|kill|termination) fee\b/.test(s) ||
-        !/\b(?:refund\w*|deposit|balance)\b/.test(s)
-      ) {
-        const fee = commercialAmount(s);
-        if (fee) return fee;
-      }
+      const fee = cancellationAmount(s, reply);
+      if (fee) return fee;
       return (
         (/\b(?:paid?|pay\w*|bill\w*|invoic\w*|compensat\w*|charg\w*)\b/.test(
           s,
@@ -259,6 +287,7 @@ function assess(id: TermId, s: string, reply: boolean) {
         ) ||
         (/\brefund\w*\b/.test(s) && Boolean(commercialAmount(s)))
       );
+    }
     case "licensing":
       if (
         /\bno (?:third[- ]party|stock|licen[cs]es?)\b/.test(s) ||
@@ -349,9 +378,10 @@ export function recognize(id: TermId, s: string, reply = false) {
       return { value: id === "revisions" ? "0" : "none" };
     if (
       id === "deposit" &&
-      /\b(?:project|budget|total|cancellation|kill fee|refund|licen[cs]e|monthly|maintenance|balance)\b/.test(
-        s,
-      )
+      (mentions.cancellation.test(s) ||
+        /\b(?:project|budget|total|refund|licen[cs]e|monthly|maintenance|balance)\b/.test(
+          s,
+        ))
     )
       return { value: false };
     if (
@@ -383,6 +413,7 @@ export function recognize(id: TermId, s: string, reply = false) {
       .size > 1
   )
     return { value: false };
-  if (id === "deposit" && /\d+%\s+or\s+[$₹€£]/.test(s)) return { value: false };
+  if ((id === "deposit" || id === "cancellation") && amountOptions.test(s))
+    return { value: false };
   return { value: assess(id, s, reply) || false };
 }

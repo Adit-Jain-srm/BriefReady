@@ -5,7 +5,7 @@ import type {
 } from "@/core/domain";
 import { mergeAndVerify } from "@/core/merge";
 import { extractRuleCandidates } from "@/core/rules/extract-rules";
-import { conflictFamily, hasHedge, retainsFeature } from "@/core/semantic";
+import { conflictFamily, featureRemoval, hasHedge } from "@/core/semantic";
 import {
   buildConflictLedger,
   normalizeBudgetAmount,
@@ -25,6 +25,8 @@ function identity(r: Requirement) {
 function isReplacement(clause: string, r: Requirement) {
   if (hasHedge(clause) || clause.includes("?")) return false;
   const prefix = clause.slice(0, r.source_start!);
+  if (r.category === "feature" && featureRemoval(prefix) === "remove")
+    return true;
   // A comma in "from May 12, 2027 to ..." is part of the date.
   if (
     r.category === "timeline" &&
@@ -87,9 +89,11 @@ function candidatesFor(clause: string) {
     const point = clause.indexOf(c.source_quote);
     const before = clause.slice(0, point);
     const after = clause.slice(point + c.source_quote.length);
-    if (retainsFeature(before)) continue;
+    const removal = featureRemoval(before);
+    if (removal === "keep") continue;
     if (
-      /\b(?:remove|drop|omit)\s+(?:the\s+)?$/i.test(before) ||
+      removal === "remove" ||
+      removal === "exclude" ||
       /^\s+(?:is\s+)?(?:no longer (?:needed|required)|out of scope|excluded)\b/i.test(
         after,
       )

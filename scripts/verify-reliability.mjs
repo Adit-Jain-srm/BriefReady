@@ -8,7 +8,9 @@ await runChecks(async (browser, mobile) => {
   try {
     await preview.goto(host);
     assert(await preview.locator("#landing-request").isDisabled());
-    assert(await preview.locator(".entry-form button[type=submit]").isDisabled());
+    assert(
+      await preview.locator(".entry-form button[type=submit]").isDisabled(),
+    );
   } finally {
     await preview.close();
   }
@@ -39,7 +41,10 @@ await runChecks(async (browser, mobile) => {
     await page.goto(host);
     const entry = page.locator("#landing-request");
     await entry.fill("Build a contact form.");
-    await page.locator("#landing-request-count").filter({ hasText: /21 \/ / }).waitFor();
+    await page
+      .locator("#landing-request-count")
+      .filter({ hasText: /21 \/ / })
+      .waitFor();
     assert.equal(await entry.inputValue(), "Build a contact form.");
     await page.goto(host + "/app");
     await editor.waitFor();
@@ -68,7 +73,8 @@ await runChecks(async (browser, mobile) => {
     );
     await page.getByText(/attach up to 8 files/).waitFor();
     const request =
-      "Build a website with a contact form. Deposit 25%. Deposit 40%.";
+      "Build a website. Do not remove the dashboard and do not remove the contact form. " +
+      "Deposit 25%. Deposit 40%. Cancellation fee $500 or $750.";
     await editor.fill(request);
     // One rejection, then a successful retry after the user chooses to resubmit.
     let calls = 0;
@@ -90,6 +96,21 @@ await runChecks(async (browser, mobile) => {
     await analyse.click();
     await page.locator("#ledger-title").waitFor();
     assert.equal(calls, 2);
+    await page.waitForFunction(() =>
+      Boolean(JSON.parse(localStorage.getItem("briefready:draft:v2"))?.result),
+    );
+    const { result } = await draft();
+    for (const feature of ["feature:dashboard", "feature:contact-form"]) {
+      assert.equal(
+        result.requirements.find((r) => r.claim_key === feature)?.status,
+        "confirmed",
+      );
+    }
+    const cancellation = result.commercial.items.find(
+      (t) => t.id === "cancellation",
+    );
+    assert.equal(cancellation?.status, "Unclear");
+    assert(cancellation?.question);
     await button("Continue to Resolve").click();
     await button("Continue to Brief").click();
     await button("Build proposed criteria").click();
@@ -112,7 +133,7 @@ await runChecks(async (browser, mobile) => {
     assert.deepEqual(errors, []);
     console.log(
       mobile ? "Mobile" : "Desktop",
-      "passed. Invalid and empty input, file count, retry, rebuild, reopen, rejection and reload.",
+      "passed. Invalid input, file count, retry, retained features, open fee, rebuild, reopen, rejection and reload.",
     );
   } finally {
     await page.close();

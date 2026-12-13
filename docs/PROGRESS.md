@@ -1,6 +1,6 @@
 # Implementation and verification record
 
-**Final release** · 13 December 2026 · [Live app](https://briefready-tan.vercel.app)
+**Final release** · 13 December 2026 · Reviewed 14 December 2026 · [Live app](https://briefready-tan.vercel.app)
 
 ## What changed
 
@@ -32,11 +32,20 @@ npm run build
 
 | Check | Observed result at the reviewed build |
 | --- | --- |
-| [Vitest suites](../tests) | 299 tests passed across 46 files. |
+| [Vitest suites](../tests) | 312 tests passed across 46 files on 14 December. The 13 December product report records the original 299. |
 | Clean installation | The initial audit flagged three development packages. With Vitest 4.1.12, `npm ci` completed and `npm audit` reported zero vulnerabilities on 13 December 2026. The production dependency versions stayed unchanged. |
 | [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
 | Static checks and production build | Type checking, lint and the Next.js production build passed. |
 | [MCP stdio](../scripts/verify-mcp.mjs) | An SDK client discovered five tools and checked their read-only annotations, excerpts, risk, comparison, tasks and input errors. |
+
+## Follow-up review · 14 December 2026
+
+The review added 13 regression cases across two suites.
+
+- [Requirement decisions](../tests/intake/decisions.test.ts) check repeated instructions to retain features, a separate removal in the same sentence and a conflicting exclusion across sources. A disputed feature stays out of the work pack.
+- [Commercial decisions](../tests/commercial/decisions.test.ts) check alternative fees, currency ranges, the difference between a contract price and a cancellation fee, and the distinction between a deposit and the balance due on delivery.
+
+The desktop and mobile retry scenario now checks both the retained features and the unresolved cancellation fee. A separate MCP client check verified the corresponding quotes, open questions, work pack and unchanged comparison.
 
 ## Browser checks
 

@@ -24,6 +24,71 @@ function review(...documents: string[]) {
 }
 
 describe("decisions across revisions, saves and reanalysis", () => {
+  it("also preserves a negated removal of a deliverable", () => {
+    const result = analyzeRequest("Do not remove the landing page.");
+    expect(result.requirements).toContainEqual(
+      expect.objectContaining({
+        claim_key: "deliverable:landing",
+        status: "confirmed",
+      }),
+    );
+  });
+
+  it.each([
+    "Do not remove the dashboard and do not remove the contact form.",
+    "Do not remove the dashboard and include a contact form.",
+  ])("keeps the intended features in text and files for %s", (instruction) => {
+    const draft = review("Include a dashboard and contact form.", instruction);
+    expect(verifiedDraft(draftV2Schema.parse(draft))).not.toBeNull();
+    for (const result of [draft.result, analyzeRequest(instruction)]) {
+      const tasks = buildWorkPack(result).tasks.map((task) => task.title);
+      expect(tasks).toEqual(
+        expect.arrayContaining(["Admin / dashboard", "Contact form"]),
+      );
+      expect(result.requirements.some((r) => r.status === "excluded")).toBe(
+        false,
+      );
+    }
+  });
+
+  it("distinguishes a retained feature from a separate removal", () => {
+    const instruction =
+      "Do not remove the dashboard but remove the contact form.";
+    const draft = review("Include a dashboard and contact form.", instruction);
+    for (const result of [draft.result, analyzeRequest(instruction)]) {
+      const tasks = buildWorkPack(result).tasks.map((task) => task.title);
+      expect(tasks).toContain("Admin / dashboard");
+      expect(tasks).not.toContain("Contact form");
+      expect(result.requirements).toContainEqual(
+        expect.objectContaining({
+          claim_key: "feature:contact-form",
+          status: "excluded",
+        }),
+      );
+    }
+  });
+
+  it("retires the previously requested dashboard after an explicit removal", () => {
+    const { result } = review(
+      "Include a dashboard.",
+      "Remove the existing dashboard.",
+    );
+    expect(
+      result.requirements
+        .filter((r) => r.claim_key === "feature:dashboard")
+        .map((r) => r.status),
+    ).toEqual(["superseded", "excluded"]);
+    expect(buildWorkPack(result).tasks).toEqual([]);
+  });
+
+  it("preserves a conflict when a second source excludes work without revising it", () => {
+    const { result } = review("Include a dashboard.", "Exclude the dashboard.");
+    expect(result.conflicts.map((c) => c.family)).toContain(
+      "feature:dashboard",
+    );
+    expect(buildWorkPack(result).tasks).toEqual([]);
+  });
+
   it("retains both named features in a coordinated negative request", () => {
     const { result } = review(
       "Include a dashboard and contact form.",
