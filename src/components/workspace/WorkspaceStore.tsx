@@ -30,6 +30,7 @@ import {
   loadDraft,
   saveDraft,
   takeCeremonyIntake,
+  type DraftV2,
   type WorkspaceStage,
 } from "@/lib/storage";
 
@@ -43,6 +44,7 @@ import {
 
 type WorkspaceContextValue = {
   state: WorkspaceState;
+  draft: DraftV2;
   dispatch: React.Dispatch<Action>;
   analyse: (opts?: { recover?: boolean }) => Promise<void>;
   compare: () => Promise<void>;
@@ -53,12 +55,24 @@ type WorkspaceContextValue = {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
+function useWorkspaceDraft(state: WorkspaceState): DraftV2 {
+  const { request, sources, result, stage, protectBaseline, protectRevision,
+    checklistDone, replyAnswers, snapshot, acceptance, workPack } = state;
+  return useMemo(() => ({
+    ...createEmptyDraft(), request, sources, result, stage, protectBaseline, protectRevision,
+    checklistDone, replyAnswers, snapshot, acceptance, workPack,
+  }), [request, sources, result, stage, protectBaseline, protectRevision,
+    checklistDone, replyAnswers, snapshot, acceptance, workPack]);
+}
+
 export function WorkspaceProvider({
   children,
   initialStage = "analyse",
+  privateDraft,
 }: {
   children: ReactNode;
   initialStage?: WorkspaceStage;
+  privateDraft?: DraftV2;
 }) {
   const [state, dispatch] = useReducer(reducer, undefined, initialState);
   const hydratedRef = useRef(false);
@@ -68,6 +82,10 @@ export function WorkspaceProvider({
   useEffect(() => {
     if (hydratedRef.current) return;
     hydratedRef.current = true;
+    if (privateDraft) {
+      dispatch({ type: "HYDRATE", state: privateDraft });
+      return;
+    }
     const draft = loadDraft();
     const ceremony = takeCeremonyIntake();
     if (ceremony) {
@@ -136,25 +154,12 @@ export function WorkspaceProvider({
         })(),
       },
     });
-  }, [initialStage]);
+  }, [initialStage, privateDraft]);
 
+  const draft = useWorkspaceDraft(state);
   useEffect(() => {
-    if (!state.hydrated) return;
-    const result = saveDraft({
-      ...createEmptyDraft(),
-      request: state.request,
-      sources: state.sources,
-      result: state.result,
-      stage: state.stage,
-      protectBaseline: state.protectBaseline,
-      protectRevision: state.protectRevision,
-      checklistDone: state.checklistDone,
-      replyAnswers: state.replyAnswers,
-      snapshot: state.snapshot,
-      acceptance: state.acceptance,
-      workPack: state.workPack,
-      updatedAt: new Date().toISOString(),
-    });
+    if (!state.hydrated || privateDraft) return;
+    const result = saveDraft(draft);
     if (!result.ok) {
       dispatch({
         type: "SET_TOAST",
@@ -162,20 +167,7 @@ export function WorkspaceProvider({
           "Could not save draft in this browser (storage blocked or full).",
       });
     }
-  }, [
-    state.hydrated,
-    state.request,
-    state.sources,
-    state.result,
-    state.stage,
-    state.protectBaseline,
-    state.protectRevision,
-    state.checklistDone,
-    state.replyAnswers,
-    state.snapshot,
-    state.acceptance,
-    state.workPack,
-  ]);
+  }, [state.hydrated, privateDraft, draft]);
 
   const operationRef = useRef(0);
   const analyseAbortRef = useRef<AbortController | null>(null);
@@ -445,13 +437,14 @@ export function WorkspaceProvider({
 
   const clearAll = useCallback(() => {
     cancelOperations();
-    clearDraft();
+    if (!privateDraft) clearDraft();
     dispatch({ type: "CLEAR" });
-  }, [cancelOperations]);
+  }, [cancelOperations, privateDraft]);
 
   const value = useMemo(
     () => ({
       state,
+      draft,
       dispatch,
       analyse,
       compare,
@@ -459,7 +452,7 @@ export function WorkspaceProvider({
       chooseConflict,
       clearAll,
     }),
-    [state, analyse, compare, submitReplies, chooseConflict, clearAll],
+    [state, draft, analyse, compare, submitReplies, chooseConflict, clearAll],
   );
 
   return (

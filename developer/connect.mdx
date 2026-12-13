@@ -1,0 +1,35 @@
+---
+title: "Connect a private project"
+description: "Grant one assistant read access to a saved version for up to one hour."
+---
+
+You need a running BriefReady instance with Clerk and persistent storage configured. The [repository guide](https://github.com/Adit-Jain-srm/BriefReady) describes local setup.
+
+<Steps>
+  <Step title="Choose the saved version">
+    In the workspace, open **Projects** and sign in. Create a project or reopen one you own. Analyse the request, check its evidence and save your changes.
+  </Step>
+  <Step title="Issue a read token">
+    Select **MCP** and then **Allow read access**. Copy the two values shown in the dialog before closing it. A replacement token invalidates the previous one.
+  </Step>
+  <Step title="Set the server environment">
+    Set `BRIEFREADY_ORIGIN` and `BRIEFREADY_PROJECT_TOKEN` in your client’s private process environment, then restart the MCP process. Use the exact HTTPS origin without a trailing slash. HTTP is accepted only for loopback development.
+  </Step>
+  <Step title="Verify the connection">
+    Call `briefready_get_questions` with the argument below. Check that the questions match the saved project.
+  </Step>
+</Steps>
+
+```json
+{ "project": true }
+```
+
+<Warning>
+Anyone holding the token can read that saved analysis, including source quotes, questions and tasks. Keep it out of prompts, shell history, checked-in configuration and logs. Never give an assistant your Clerk secret key or database credentials.
+</Warning>
+
+## End access
+
+Select **MCP** and **Revoke access**. Saving a new revision, deleting the project or replacing the token also ends access. Tokens expire after one hour. Each call checks the grant again. Revocation cannot recall information the assistant already received.
+
+The token grants no project listing, saving, deletion, client messaging or scope approval. The assistant can preview a revision. Only the owner can adopt it in BriefReady and save the new scope.

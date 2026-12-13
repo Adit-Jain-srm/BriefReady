@@ -2,11 +2,17 @@
 
 ## Direction
 
-The landing page puts one marked-up client request under a desk light. Contour lines move in the distance, a folder supports the paper, and a handwritten note explains the selected quote. The workspace uses paper and ink, with colour reserved for actions, evidence and scope changes.
+The landing page shows one annotated request under a desk light. A handwritten note explains the selected quote. The workspace uses paper and ink, with colour reserved for actions, evidence and scope changes.
+
+[See a file-backed review](docs/demo/analysis.png) · [Follow the workflow](docs/JUDGE_WALKTHROUGH.md)
+
+## Private workspace
+
+The optional **Projects** link opens a [separate library](docs/demo/projects.png). Inside a private project, keep the same four stages and show the name, save state and **Save changes** together. Open assistant access in a dialog. Explain what the token reveals before issuing it and clear it on close.
 
 ## Tokens
 
-From `src/app/globals.css`:
+The [shared stylesheet](src/app/globals.css) defines both themes.
 
 | Token | Workspace | Landing |
 |---|---|---|
@@ -27,12 +33,16 @@ Every status carries a text label. The active ledger entry and its source passag
 - Caveat for the handwritten review note
 - IBM Plex Mono for source text, hashes and offsets
 
-## Dials
+## Information hierarchy
 
-| Surface | Variance | Motion | Density |
-|---|---|---|---|
-| Landing `/` | 5 | 5 | 4 |
-| Workspace `/app` | 4 | 3 | 5 |
+| Surface | Primary decision | Supporting detail |
+| --- | --- | --- |
+| [Intake](src/components/SourceIntake.tsx) | Which sources belong in the review, and in what order? | Filename, page count, extracted text, OCR confidence and revision flag |
+| [Commercial radar](src/components/workspace/CommercialRadar.tsx) | Which business term should I discuss first? | Open count, P1 to P3 priority, status, competing quotes, impact and one question |
+| [Requirement ledger](src/components/workspace/RequirementLedger.tsx) | Which work is confirmed? | Status filter, selected row, source excerpt and earlier decisions |
+| [Source viewer](src/components/workspace/SourcePages.tsx) | Where did this claim come from? | Filename, page, character range and selector for repeated evidence |
+
+Keep the project score and the count of unresolved commercial terms visually distinct. A reviewer should be able to spot a conflicting price or deposit without interpreting a chart. Use text for every status and priority. Retain the original quote even when the explanation is shorter.
 
 ## Motion
 
@@ -46,5 +56,5 @@ Every status carries a text label. The active ledger entry and its source passag
 - Visible `:focus-visible` rings (ink on paper)
 - Minimum 44px touch targets for primary controls
 - Empty / loading / error states required on every stage leaf
-- Evidence pane is always available; original request spans are immutable
+- Preserve source wording when editing brief sections. Keep source excerpts available during review.
 - Stage changes support browser Back and Forward. On small screens, selecting a ledger row focuses its source. **Back to ledger** returns focus to that row.

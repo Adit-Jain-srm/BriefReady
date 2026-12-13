@@ -1,5 +1,7 @@
 # BriefReady Forensic Makeover Implementation Plan
 
+> Historical plan from 6 December 2026. The [design system](../../../DESIGN.md) and [navigation guide](../../MOTION_THESIS.md) describe the shipped interface.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Rebrand BriefReady as a dual-theme forensic archive (dark cinematic landing, light paper workspace) with stage order Analyse → Resolve → Brief → Protect, semantic red/green/purple accents, hybrid typography, high-spectacle landing film + SFX — without changing the verification engine or API contracts.

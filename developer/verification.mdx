@@ -1,0 +1,37 @@
+---
+title: "Verification and troubleshooting"
+description: "Distinguish a valid empty result from a failed connection or a rejected tool call."
+---
+
+## Check the local path
+
+Run the protocol check from the repository root.
+
+```sh
+npm run verify:mcp
+```
+
+This launches a real stdio client and server. It checks discovery, quoted text, exclusions, commercial conflicts and a read-only comparison. An assistant can inspect results but cannot promote a claim into confirmed scope.
+
+## Check the connected path
+
+Use Clerk development keys only. This browser test creates two temporary Clerk test identities, uses an isolated local database and removes the identities after the run. It requires Chrome, network access and port 4193.
+
+```sh
+npm run build
+npm run verify:projects
+```
+
+The test exercises a browser draft, private storage, owner isolation, connected tool calls and token revocation.
+
+## Diagnose a result
+
+| Symptom | What to check |
+| --- | --- |
+| No tools appear | Check the working directory and Node version. Keep stdout free for protocol messages. |
+| Invalid input | Use only the documented keys. For comparisons include `revised`. Never pass a project ID or a draft object. |
+| Project unavailable | Confirm the origin, save the analysis and issue a fresh token. Restart the MCP server with both environment variables. |
+| No tasks | Inspect the ledger. Excluded, missing, unclear and superseded requirements cannot generate delivery tasks. |
+| Different results from the website | Pasted MCP text runs through rules alone. A connected call reads the saved version, which can include hybrid analysis and client replies. |
+
+Inspect `isError` before using a tool result. Connection failures do not fall back to a different project.

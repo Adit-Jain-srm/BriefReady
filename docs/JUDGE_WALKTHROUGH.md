@@ -1,23 +1,69 @@
-# Judge walkthrough (5 steps)
+# Judge walkthrough
 
-Public product: [https://briefready-tan.vercel.app](https://briefready-tan.vercel.app) — landing `/` → workspace `/app`.
+[Live app](https://briefready-tan.vercel.app) · [Demo files (ZIP)](demo/briefready-sources.zip) · [Implementation brief](BriefReady_aditjain2005_Implementation.pdf)
 
-1. **Landing** — Open `/`. Try **Confirmed**, **Unclear** and **Excluded** to inspect the highlighted sample. Select **Use sample** or paste a request and choose **Analyse request**. This starts a new draft in `/app?stage=analyse`.
-2. **Analyse** — A request submitted on the landing page starts analysing automatically. Filter the requirement ledger, select a finding to see its exact wording in **Source evidence**, then use **Back to ledger**. Use **Recover unused clauses** when a hybrid analysis has uncovered text.
-3. **Resolve** — Select a priority question to jump to its answer, or open **Resolve order** to see dependencies. Use **Compose client message** to copy or download questions. Enter the client’s replies and choose **Apply answers**.
-4. **Brief** — Open stage 03. Edit brief sections, **Build proposed criteria** / confirm / reject, refresh work pack (JSON/Markdown download), **Export** TXT / DOCX / PDF.
-5. **Protect** — Use **Sign scope** and **Verify** to check the current ledger. To inspect drift, enter baseline and revised request text and choose **Compare scope**. Adopt the revised analysis or dismiss the comparison to keep the current ledger.
+**The decision to watch** is whether a freelancer can accept a budget revision without silently accepting a different deposit, launch date or dashboard requirement.
 
-## Principle reminder
+Use a private window with browser storage enabled. The app keeps one local draft. Starting a new request from the landing page replaces that draft.
 
-Azure (or any LLM) proposes. Verification engine decides. User retains final control.
+## 1. Bring four sources together
 
-## Local gate before demo
+Extract the ZIP. On the landing page, choose **Add files**. Add the four files below in order, one at a time if needed. Use **Move earlier** to correct the order. Leave **Revision of earlier sources** unchecked. The screenshot contains its own revision wording.
 
-```bash
-npm test
-npm run eval
-npm run typecheck
-npm run build
-npm run lint
+| File | Evidence to check |
+| --- | --- |
+| `proposal.pdf` | The dashboard is requested on page 1. Page 2 quotes a $5,000 budget and 25% deposit. |
+| `scope.docx` | Page 1 repeats the contact form. Page 2 excludes the dashboard, gives May 12 and asks for 40%. |
+| `chat.png` | The screenshot says “Revised budget is $7500.” |
+| `scan.pdf` | The first page combines selectable payment terms with a scanned June 20 deadline. The second mentions separately billed maintenance. |
+
+Expand a file to check the extracted wording. Choose **Analyse request** and wait for **Requirement ledger**. Both `hybrid` and `rules-only` support this example.
+
+## 2. Distinguish agreement, revision and conflict
+
+- Select **Contact form**. Use **Matching excerpts** to move between the proposal, Word document and screenshot. The same words should be highlighted three times.
+- Choose **Back to ledger**. Filter by **Superseded** to find the original $5,000 quote. The $7,500 revision is confirmed. Restore the filter to **All statuses**.
+- Open **Deposit** in the **Commercial risk radar**. Both percentages have page references and the question has priority P1. The two dates and opposing dashboard instructions are separate project conflicts.
+
+## 3. Answer only what the client settled
+
+Choose **Answer in Resolve**. Enter `35%` for the deposit and `Launch by June 20.` for the date conflict. Leave the dashboard unanswered. Choose **Apply answers** and reload.
+
+**Expected result.** The deadline is June 20 and the deposit is 35%. Earlier wording remains traceable. The dashboard stays open. **Compose client message** lets you review the remaining questions before copying them.
+
+## 4. Inspect the handoff
+
+Choose **Continue to Brief**. Expand **Commercial review**, then choose **Build proposed criteria**. Confirm or reject a proposal. Under **Work pack**, choose **Refresh from Confirmed** and **Download Markdown**. Find the contact form task, its requirement ID and the supporting quote.
+
+Export **PDF**, **DOCX** or **TXT**. Look for the 35% decision and the source references. Check that the dashboard has not become an agreed deliverable. A disputed section can still say **To be confirmed**.
+
+## 5. Compare without replacing the draft
+
+Choose **Continue to Protect**, then **Sign scope** and **Verify**. This checks the confirmed ledger against a saved fingerprint. It does not establish who approved the work.
+
+Keep the reviewed baseline. In **Revised**, paste the following text and choose **Compare scope**.
+
+```text
+Build a website with a contact form. Budget is $7500.
 ```
+
+Inspect the removed items. The old $5,000 figure should not reappear as a new change. Choose **Dismiss comparison and keep current scope**. Adopting the replacement instead clears the attachments, replies and snapshot after confirmation.
+
+## Short demo without files
+
+In a fresh window, paste the request below and choose **Analyse request**.
+
+```text
+Build a website with a contact form. Budget $5900. Launch by June 20. Payment terms are net 30. Deposit 25%. Deposit 40%. Two revision rounds included. No ongoing maintenance. Client owns the final work.
+```
+
+Expect **five open commercial terms**. Use **Answer in Resolve** on Deposit. Enter `35%` for Deposit and `TBD` for Cancellation, then apply. Four terms stay open, including cancellation. The project readiness score stays the same.
+
+## Optional local demonstration of private projects
+
+1. Follow the [Clerk setup](../README.md#save-a-private-project) and run the paste-only case locally. Select **Projects**, sign in, name the project and tick **Copy my browser draft**.
+2. Edit a brief section, choose **Save changes**, reload and verify the edit. Return to **My projects** and open **Browser draft** to check that the original is separate.
+3. Reopen the saved project and choose **MCP → Allow read access**. Follow the [client setup](../developer/connect.mdx) and call `briefready_get_questions` with `{"project":true}`. Revoke access and repeat the call. It should fail.
+4. To see the five tools without signing in, run `npm run verify:mcp` from the checkout. The [automated connected test](../scripts/verify-projects.mjs) also checks isolation with a second account.
+
+[Reproduce the checks locally](PROGRESS.md) · [What the statuses mean](../PRODUCT.md)

@@ -1,191 +1,157 @@
-# BriefReady hybrid architecture (Round 2)
+# How BriefReady verifies a request
 
-Azure proposes. The verification engine decides. The user keeps final control.
+The server returns a complete analysis with rules alone. A configured model can propose additional requirements and questions. The same TypeScript engine checks the evidence in both modes. The reviewer controls which replies, edits and scope changes enter the draft.
 
-Azure OpenAI may propose requirements, categories, explanations, and clarification questions. It must never independently establish Confirmed.
+[Source map](CONTEXT.md) · [Product behaviour](../PRODUCT.md) · [Verification](PROGRESS.md)
 
-## Locked safeguards (2026-12-05)
+## Where data travels
 
-1. Exact evidence verification: every Confirmed or Unclear item needs a `source_quote` that exists verbatim in the original request, with validated character offsets.
-2. Semantic consistency: a matching quote is not enough. Check negations, contradictions, hedging, and context before accepting the classification.
-3. Rules have final authority: deterministic rules override Azure for Missing, Unclear, and explicitly excluded requirements.
-4. Uncertainty defaults to Unclear: when evidence is thin or interpretation is ambiguous, do not promote to Confirmed.
-5. Confirmed-only brief: only verified Confirmed requirements enter confirmed deliverables. Everything unresolved stays `To be confirmed`.
-
-### Implementation map (current)
-
-| Safeguard | Code |
-|---|---|
-| Exact evidence + offsets | `src/core/evidence/verify-quote.ts` |
-| Semantic checks | `src/core/semantic/` |
-| Rules override Azure | `src/core/merge/` |
-| Uncertainty → Unclear | merge + semantic (Azure Confirmed demoted unless rules corroborate) |
-| Confirmed-only brief | `src/core/artifacts/brief.ts` |
-| Azure proposer only | `src/server/providers/azure` + `src/app/api/analyze` |
-| Orchestration | `src/core/pipeline/analyze.ts` |
-| Drift / reply / readiness | `src/core/drift`, `src/core/reply`, `src/core/readiness` |
-| Source coverage ledger | `src/core/coverage/ledger.ts` |
-| Open-vocab rules fallback | `src/core/rules/open-vocab.ts` |
-| Quote-repair retry | `src/server/providers/azure/quote-repair.ts` |
-| Brief invention audit | `src/core/artifacts/invention-audit.ts` |
-| Invariant tests | `tests/core/*.test.ts` |
-
----
-
-## Pipeline
-
-```
-Paste request
-  → validate (Zod: non-empty, max length)
-  → optional PII redact (placeholders)
-  → Azure OpenAI structured candidates (optional)
-  → deterministic regex / dictionary extractors (always)
-  → restore PII into Azure titles/explanations before merge
-  → merge candidates
-  → quote-or-drop verifier (exact substring + offsets)
-  → vague-word split (Confirmed noun / Unclear modifier)
-  → negation + conflict ledger
-  → Missing categories from fixed Scope Gap Radar
-  → artefacts: ledger | gap radar | questions | brief | checklist | readiness | coverage | invention audit
-  → restore PII for display
-  → localStorage draft
+```mermaid
+flowchart TD
+    Files["PDF, DOCX or image"] -->|Local extraction and OCR| UI["Browser workspace"]
+    Text["Pasted request"] --> UI
+    UI <--> Draft[("Local draft")]
+    UI -->|Text and pages| Server["Next.js analysis API"]
+    Server -->|Result| UI
+    Server -->|Original evidence| Core["TypeScript verification"]
+    Server -.->|Masked text| Model["Optional provider"]
+    Model -.->|Candidates| Restore["Server restores placeholders"]
+    Restore --> Core
+    Core -->|Analysis| Server
 ```
 
-Rules extract currently runs inside `analyzeRequest` after the Azure call returns. If Azure times out or errors, the UI path is rules-only analysis.
+- [File readers](../src/lib/intake/extract.ts) use PDF.js, DOCX main-document XML and Tesseract. Worker files come from the same site. The original file bytes stay in the browser.
+- The [intake schema](../src/core/domain/schemas.ts) validates JSON, including source order within each file, page limits and scan boundaries. [Evidence assembly](../src/core/evidence/sources.ts) puts the paste first, then the files in user order. Two newlines separate pages. Filenames remain metadata.
+- [Masking](../src/server/privacy/redact.ts) targets email, phone and card-like patterns in provider requests. The server processes the original text. The provider may still receive identifying language. Keys stay on the server.
+- The landing form uses `sessionStorage` for a one-time handoff. [Draft storage](../src/lib/storage.ts) persists the request, extracted passages, analysis and review state under `briefready:draft:v2` in `localStorage`. A private project uses the same workspace reducer with a separate initial draft. It skips the landing handoff and guest autosave. Copying the guest draft is an explicit action.
 
----
+## How the preview becomes a result
 
-## Stack
-
-| Layer | Choice |
-|---|---|
-| App | Next.js (App Router) + TypeScript |
-| UI | Tailwind + shadcn/ui · monochrome |
-| Validation | Zod |
-| AI | Azure OpenAI Chat Completions · structured JSON |
-| Engine | `src/core/*` pure functions |
-| Diff | Requirement-level compare |
-| Persist | `localStorage` |
-| Deploy | Vercel (deferred this phase) |
-| Tests | Vitest (engine invariants + evals) |
-
----
-
-## Module map (current)
-
-```
-src/
-  app/
-    api/analyze/route.ts     # Azure + engine orchestration
-    api/compare/route.ts     # Scope drift (rules-only both sides)
-    api/reply/route.ts       # Quote-verified reply + conflict choice
-  core/                      # Pure engine (no Next/React)
-    domain/                  # Zod schemas + types
-    evidence/                # quote-or-drop + offsets
-    rules/                   # extractors, vague, lexicon
-    semantic/                # entailment, intent, injection
-    conflicts/               # first-class conflict ledger
-    merge/                   # rules override Azure
-    artifacts/               # brief, checklist, questions
-    drift/                   # claim-key compare
-    reply/                   # answer validation + re-analysis
-    readiness/               # impact-weighted gap score
-    coverage/                # unused meaningful clauses
-    pipeline/analyze.ts
-  server/
-    providers/azure/         # client, timeout, quote-repair, Zod proposal
-    privacy/redact.ts
-    usecases/                # analyze | compare | reply
-  evals/
-    cases/                   # labelled adversarial fixtures
-    assert.ts / run.ts       # harness (`npm run eval`)
-tests/core/                  # firewall + wave invariants
-tests/evals/                 # harness green-gate
-tests/api/                   # use-case contracts
+```mermaid
+sequenceDiagram
+    participant UI as Workspace
+    participant API as Analysis stream
+    participant Core as Rules and verification
+    participant AI as Optional provider
+    UI->>API: POST request and extracted sources
+    API->>Core: Analyse original evidence
+    Core-->>API: Rules result
+    API-->>UI: Partial ledger preview
+    opt Provider enabled and configured
+        API->>AI: Masked request
+        AI-->>API: Proposal or failure
+    end
+    alt Usable proposal
+        API->>Core: Recheck candidates against original text
+        Core-->>API: Hybrid result
+    else No usable proposal
+        API->>API: Retain rules result
+    end
+    API-->>UI: Validated final result
 ```
 
----
+The [stream generator](../src/server/usecases/analyze-stream.ts) emits progress and short previews before the final result. The [JSON handler](../src/server/usecases/analyze.ts) consumes the same generator and discards intermediate events. A preview is incomplete. Only a terminal `result` represents a successful analysis.
 
-## Status rules
+Azure can attempt to repair unverifiable quotes before merge. **Recover unused clauses** requests a further proposal on up to 20 uncovered clauses after successful hybrid analysis. The server masks that subset separately and verifies the merged result again. Commercial evidence counts toward coverage. Missing credentials, forced rules mode or a failed proposal leave the rules result available. Invalid input still produces an error.
 
-| Status | Rule |
-|---|---|
-| Confirmed | Verified quote ⊆ source AND claim is concrete AND not hedged/conflicting AND not vague-dependent |
-| Unclear | Verified quote but ambiguous / hedged / conflict / subjective modifier |
-| Missing | Category or required slot never mentioned — no fabricated quote |
-| Excluded | Local negation with verified quote (first-class, Confirmed polarity=exclude) |
+## What counts as evidence
 
-Provenance labels: `rules` | `azure` | `azure+verified` | `manual` | `client_reply`
+1. **Locate the words.** [Quote verification](../src/core/evidence/verify-quote.ts) checks the source. Offsets are zero-based UTF-16 indices with an exclusive end. A valid span satisfies `text.slice(start, end) === quote`. The browser translates these into page coordinates. Missing items carry no invented excerpt.
+2. **Check the meaning.** [Merge](../src/core/merge/index.ts) checks whether the quote supports the title, applies semantic and negation rules and rejects detected instruction spans. A model-only confirmation is demoted. A vague modifier can remain unclear while the requested feature is confirmed.
+3. **Reconcile sources.** [File analysis](../src/core/evidence/reconcile.ts) verifies clauses within their own page or scan region. Agreement adds excerpts to a claim. Incompatible active claims stay unclear. An explicit, supported revision can retire the earlier value and link it through `superseded_by`. OCR confidence below 65 makes the affected observation unclear. A weak scan does not lower confidence in selectable text on the same page.
+4. **Preserve replies.** [Reply handling](../src/core/reply/apply.ts) binds answers to question IDs. A supported client reply can resolve a disputed value. A manually selected conflict side has separate provenance. A commercial answer is stored against its term and cannot establish a project requirement.
 
-Manual / user-chosen conflict sides are not client evidence. Reply-accepted claims re-verify against the follow-up corpus.
+## What each output measures
 
----
+| Output | Derivation |
+| --- | --- |
+| [Project readiness](../src/core/readiness/score.ts) | Weighted share of ten gap categories covered by confirmed or excluded decisions. Scores below 40 are not ready, 40 to 74 need clarification and 75 or above are ready to plan. |
+| [Commercial review](../src/core/commercial/evaluate.ts) | Recomputed from the evidence and term-specific answers. Open questions come first, then priority, then conflicts and review flags within the same priority. |
+| [Brief](../src/core/artifacts/brief.ts) | Confirmed work and labelled exclusions populate sections. An open conflict blocks its section. Acceptance suggestions and manual edits remain distinct from source claims. |
+| [Fingerprint](../src/core/snapshot/canonicalize.ts) | SHA-256 over sorted confirmed rows using claim key, category, title, polarity, source quote and intent. IDs, timestamps, offsets, edits to brief prose and commercial answers are outside the hash. |
+| [Comparison](../src/server/usecases/compare.ts) | A reviewed file baseline preserves the source history. Revised text is analysed before the claim-level diff and impact assessment. On a provider mismatch, the comparison uses rules to limit artificial drift while retaining reply evidence. |
 
-## Scope Gap Radar categories (fixed)
+## Private projects and MCP
 
-Aligned to product direction (Chxhat-style 11 categories):
-
-1. Deliverables and pages
-2. Features and functionality
-3. Timeline and deadlines
-4. Content and assets
-5. Responsibilities
-6. Technical constraints
-7. Budget
-8. Acceptance criteria / definition of done
-9. Design / brand direction
-10. Audience
-11. Hosting / maintenance (optional Round 2 if time)
-
----
-
-## Assumption firewall (pseudocode)
-
-```
-for candidate in rules ∪ azure:
-  if status in {confirmed, unclear}:
-    if !exactSubstring(source, candidate.quote):
-      drop or demote to audit-only
-      continue
-    attach start/end offsets
-  if azure says confirmed and rules say unclear|missing|excluded:
-    keep rules status
-  if vagueModifier attached to concrete entity:
-    emit Confirmed(entity) + Unclear(modifier)
-    emit Missing(entity.requiredSlots − filled)
-```
-
----
-
-## Azure usage policy
-
-Allowed:
-
-- Propose `{ title, category, status?, source_quote, missing_details?, reason }`
-- Rephrase clarification questions (must map to unresolved ledger IDs)
-- Suggest Proposed acceptance criteria (Round 3; labelled Proposed)
-
-Forbidden:
-
-- Confirmed without verified quote
-- Inventing pages, budgets, or dates not in source
-- Sending unredacted PII
-- Navigating away / emailing the client
-
-Env:
-
-```
-AZURE_OPENAI_ENDPOINT=
-AZURE_OPENAI_API_KEY=
-AZURE_OPENAI_DEPLOYMENT=
-AZURE_OPENAI_API_VERSION=
+```mermaid
+sequenceDiagram
+    actor Owner as Reviewer
+    participant UI as Private workspace
+    participant API as Next.js
+    participant DB as libSQL
+    participant Tool as MCP server
+    Owner->>UI: Save changes
+    opt Confirmed scope differs
+        UI->>Owner: Confirm replacement
+        Owner->>UI: Approve or cancel before any write
+    end
+    opt Save approved
+        UI->>API: Draft, session header and revision
+        API->>API: Check Clerk identity and replay evidence
+        API->>DB: Match owner, project and revision
+        DB-->>API: Advance revision and clear grant, or no match
+        API-->>UI: Saved summary or conflict
+    end
+    Owner->>UI: Allow read access
+    UI->>API: Request grant for saved version
+    API->>DB: Store token digest and expiry
+    API-->>UI: Return token once
+    Owner->>Tool: Configure private client environment
+    Tool->>API: Tool name and bearer token
+    API->>DB: Check digest and expiry
+    DB-->>API: Saved analysis if authorised
+    API-->>Tool: Requested fields only
 ```
 
-Never expose keys to the client. All Azure calls go through route handlers.
+### Storage and ownership
 
----
+- [Configuration](../src/server/projects/config.ts) gates the private page, controls and APIs. The [Clerk proxy](../src/proxy.ts) matches only the private page and project routes. The guest path needs neither Clerk nor a database. Vercel additionally requires a remote libSQL URL and token.
+- [Project handlers](../src/server/projects/http.ts) derive the owner from Clerk and check `X-BriefReady-Session` against the active session. This prevents a tab opened before an account switch from saving into the new account. Project responses are private and uncached.
+- [Save validation](../src/server/projects/validate.ts) checks source pages against the current input, verifies quote offsets and replays confirmed claims with the rules engine. It checks the fingerprint, rebuilds tasks and validates acceptance decisions. Edited prose cannot confirm a claim. The [save prompt](../src/components/projects/ProjectControls.tsx) compares canonical scope before sending the update.
+- [The store](../src/server/projects/store.ts) keeps one current draft per project. A conditional SQL update increments its revision and clears any read grant in the same statement. This prevents stale writes. The revision counter is not a history of recoverable drafts.
 
-## Landing vs workspace motion
+| Route | Operations | Access |
+| --- | --- | --- |
+| `/api/projects` | GET list, POST create | Signed-in owner |
+| `/api/projects/[id]` | GET open, PUT save or rename, DELETE remove | Owner, current revision for writes |
+| `/api/projects/[id]/access` | POST issue or replace a grant, DELETE revoke | Owner and current revision |
+| `/api/mcp/context` | POST one tool request | Unexpired bearer token for one saved version |
 
-- Landing: short monochrome motion; one Analyse action. Clarity-from-fog metaphor is fine here.
-- Workspace: no scroll film. Focus on evidence, edit, and copy. Respect `prefers-reduced-motion`.
+Missing authentication returns 401 on enabled project routes. A changed session returns 403, an unknown or unowned project returns 404 and a stale revision returns 409. Writes accept JSON up to 3 MB. A disabled configuration hides project routes and denies token reads.
+
+### MCP transport
+
+The [SDK server](../src/mcp/server.ts) runs over stdio. Text inputs go directly to `analyzeRequest` in the local process. A caller supplies either `request` or `project: true`. Comparison takes `revised` and either `baseline` or the connected project. There is no tool for writing, adopting, authorising or listing projects.
+
+For a connected call the server uses a fixed origin and token from its private environment. The [context endpoint](../src/app/api/mcp/context/route.ts) is an internal HTTP bridge, distinct from the MCP transport. It checks the SHA-256 digest of a random 32-byte token and its one-hour expiry on every call. Rotation, revocation, saving and deletion end access. [Tool projections](../src/mcp/tools.ts) expose evidence, questions, gaps, comparisons or tasks. Quotes can contain sensitive text. Connect only a trusted client and review the [tool examples](../developer/tools.mdx).
+
+## HTTP interface
+
+The eight [analysis and export routes](../src/app/api) accept JSON via `POST`. Follow-up operations receive the analysis from the caller. The server validates the supplied shape and [rechecks evidence](../src/server/security/sanitize-analysis.ts) for scope-sensitive operations.
+
+| Route | Request | Result |
+| --- | --- | --- |
+| `/api/analyze` | `request`, optional `sources` and `recover` | Full analysis as JSON |
+| `/api/analyze/stream` | Same intake | Server-sent events named `stage`, `partial`, `result` or `error` |
+| `/api/reply` | `analysis` with `answers`, `reply_text` or `choose_conflict` | Updated analysis and applicable answer outcomes |
+| `/api/compose` | `analysis` and optional `question_ids` | Clarification message for review |
+| `/api/acceptance` | `analysis`, action `build`, `confirm` or `reject`, optional `ids` and `criteria` | Proposed criteria or updated decisions |
+| `/api/work-pack` | `analysis` | Tasks with requirement IDs and evidence |
+| `/api/compare` | `baseline` as text or a file-backed analysis, `revised` as text | Both analyses, change report and impact |
+| `/api/export` | `analysis`, `format` and optional planning data or `snapshotHash` | TXT, DOCX or PDF attachment |
+
+For a local smoke test, run the following in the browser console on the app origin. Expect a mode, a contact-form requirement and two different deposit excerpts.
+
+```js
+const response = await fetch("/api/analyze", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    request: "Build a website with a contact form. Deposit 25%. Deposit 40%."
+  })
+})
+const result = await response.json()
+console.log(result.meta.mode, result.requirements, result.commercial.items[0])
+```
+
+The [request reader](../src/server/http/read-json.ts) rejects malformed JSON and applies per-instance limits to analysis, comparison, reply and export. Both analysis routes share a limit. A rate-limited request returns HTTP 429 with `Retry-After`. After streaming begins, read the terminal event to detect an analysis error.

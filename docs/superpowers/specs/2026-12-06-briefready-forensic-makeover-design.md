@@ -1,5 +1,7 @@
 # BriefReady forensic makeover — design spec
 
+> Historical proposal. See the [design system](../../../DESIGN.md) for current typography, surfaces and interaction rules.
+
 **Date:** 2026-12-06  
 **Status:** Approved in brainstorm; pending user review of this written spec  
 **Approach:** Ceremony + tool (Approach 2)  

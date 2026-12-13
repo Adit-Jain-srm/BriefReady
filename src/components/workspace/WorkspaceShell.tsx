@@ -2,14 +2,14 @@
 
 import { focusWorkspace } from "./focus";
 
-import { Suspense, useCallback, useEffect, useRef } from "react";
+import { Suspense, useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { WORKSPACE_STAGES } from "@/lib/stages";
 import { ArrowRight, Trash } from "@phosphor-icons/react";
 import { SfxMuteToggle } from "@/components/SfxMuteToggle";
 import { Brand } from "@/components/Brand";
-import type { WorkspaceStage } from "@/lib/storage";
+import type { DraftV2, WorkspaceStage } from "@/lib/storage";
 import { EvidenceArchive } from "./EvidenceArchive";
 import { StageRail } from "./StageRail";
 import { WorkspaceProvider, useWorkspace } from "./WorkspaceStore";
@@ -19,7 +19,9 @@ import { ProtectStage } from "./stages/ProtectStage";
 import { ResolveStage } from "./stages/ResolveStage";
 import { BriefStage } from "./stages/BriefStage";
 
-function WorkspaceInner() {
+type ShellProps = { projectsAvailable?: boolean; privateDraft?: DraftV2; controls?: ReactNode };
+
+function WorkspaceInner({ projectsAvailable, privateDraft, controls }: ShellProps) {
   const searchParams = useSearchParams();
   const { state, dispatch, clearAll } = useWorkspace();
   const stageParam = searchParams.get("stage");
@@ -88,21 +90,26 @@ function WorkspaceInner() {
   return (
     <div className="flex flex-1 flex-col">
       <header className="border-b border-line bg-paper">
-        <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2 px-4 py-2 md:px-6 md:py-3">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-2 px-4 py-2 md:px-6 md:py-3">
           <div className="flex items-center gap-4">
-            <Link
-              href="/"
-              className="inline-flex min-h-11 items-center hover:underline"
-            >
-              <Brand />
-            </Link>
+            {privateDraft ? (
+              // Use document navigation so unsaved edits trigger the same warning as My projects.
+              <a href="/app/projects" className="inline-flex min-h-11 items-center hover:underline"><Brand /></a>
+            ) : (
+              <Link href="/" className="inline-flex min-h-11 items-center hover:underline"><Brand /></Link>
+            )}
             <h1 className="sr-only sm:not-sr-only sm:border-l sm:border-line sm:pl-4 sm:text-sm sm:text-muted">
               Project workspace
             </h1>
           </div>
           <div className="flex items-center gap-1 whitespace-nowrap sm:gap-3">
+            {projectsAvailable && (
+              <Link href="/app/projects" prefetch={false} className="inline-flex min-h-11 items-center px-1 text-sm font-bold text-brand hover:underline">
+                Projects
+              </Link>
+            )}
             <SfxMuteToggle />
-            <button
+            {!privateDraft && <button
               type="button"
               disabled={state.importing}
               onClick={() => {
@@ -120,10 +127,11 @@ function WorkspaceInner() {
             >
               <Trash size={16} />
               Clear
-            </button>
+            </button>}
           </div>
         </div>
       </header>
+      {controls}
 
       <StageRail onNavigate={navigateStage} />
 
@@ -178,14 +186,14 @@ function WorkspaceInner() {
             LLM proposes · Verification engine decides · You retain final
             control
           </span>
-          <span>No account · Drafts stay in this browser</span>
+          <span>{privateDraft ? "Private project · Save changes to keep edits" : "Guest draft · Saved in this browser"}</span>
         </div>
       </footer>
     </div>
   );
 }
 
-export function WorkspaceShell() {
+export function WorkspaceShell(props: ShellProps) {
   return (
     <Suspense
       fallback={
@@ -194,17 +202,17 @@ export function WorkspaceShell() {
         </div>
       }
     >
-      <WorkspaceShellWithParams />
+      <WorkspaceShellWithParams {...props} />
     </Suspense>
   );
 }
 
-function WorkspaceShellWithParams() {
+function WorkspaceShellWithParams(props: ShellProps) {
   const searchParams = useSearchParams();
   const initialStage = parseStageParam(searchParams.get("stage"));
   return (
-    <WorkspaceProvider initialStage={initialStage}>
-      <WorkspaceInner />
+    <WorkspaceProvider initialStage={initialStage} privateDraft={props.privateDraft}>
+      <WorkspaceInner {...props} />
     </WorkspaceProvider>
   );
 }

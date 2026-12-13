@@ -4,14 +4,14 @@ import { unzipSync } from "fflate";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
 export const host = "http://127.0.0.1:4193";
-export async function runChecks(exercise, live = false) {
+export async function runChecks(exercise, live = false, hostname = "127.0.0.1") {
   const server = spawn(
     process.execPath,
     [
       "node_modules/next/dist/bin/next",
       "start",
       "--hostname",
-      "127.0.0.1",
+      hostname,
       "--port",
       "4193",
     ],

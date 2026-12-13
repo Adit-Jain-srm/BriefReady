@@ -1,159 +1,33 @@
-# BriefReady research synthesis
+# Product decisions and trade-offs
 
-Compiled from Round 1 plan (`BriefReady_aditjain2005.pdf`) and final product direction.
+The [Round 1 plan](BriefReady_aditjain2005_round1.pdf) described a rules-based review of one pasted request. The current build addresses a harder case. A freelancer receives several messages and documents, and only some of them replace earlier decisions.
 
-**Date:** 2026-12-05  
-**Author context:** Adit Jain (`Adit-Jain-srm`) — CodeCrafters India 2026 Round 2  
-**Deviation from Round 1 PDF:** MVP uses Azure OpenAI for candidate extraction/phrasing. Deterministic verification stays mandatory. Disclose this in the Round 2 PDF.
+These are design decisions supported by worked examples and software checks. No user-study results or accuracy estimates are claimed.
 
----
+## Why preserve each source?
 
-## 1. Product lock
+A phrase like “admin dashboard” can appear inside both an instruction and an exclusion. Flattening the documents into one summary loses that distinction. BriefReady checks each clause in context and retains the source, page and excerpt. Repeated support is grouped. A later mention alone cannot overrule the earlier wording.
 
-| Decision | Value |
-|---|---|
-| Positioning | Project Scope Clarification and Intelligence Platform |
-| Tagline | From vague requests to verified expectations |
-| Not | Generic AI content generator |
-| Login | None in MVP |
-| Integrations | None in MVP |
-| Original wording | Preserved verbatim |
-| Assumptions | Never presented as confirmed |
-| Output | Editable + one-click copy |
-| Persistence | Browser local storage |
-| Design | Minimal · Professional · Monochrome (black / white / neutral grey) |
+**Trade-off.** Document readers recover text, not the intent behind an image. Weak OCR and uncertain changes require human review. The [mixed-page tests](../tests/intake/integrated.test.ts) cover a scan beside selectable text, including a negation at the boundary.
 
-### Workflow judges must complete alone
+## Why combine a model with rules?
 
-1. Capture: paste request
-2. Analyse: requirements, source phrases, ambiguities
-3. Resolve: gaps + prioritised client questions
-4. Generate: editable brief + deliverables checklist
-5. Protect: compare revised request (basic Round 2)
+A model can suggest interpretations outside a fixed vocabulary. It can also cite real words while attaching the wrong title. The engine checks both the source span and the meaning of the claim. Rules run first, so a failed provider does not prevent review.
 
-### Requirement shape
+**Trade-off.** Conservative checks can miss a valid paraphrase. The coverage view lets a reviewer inspect unused wording. The [labelled examples](../src/evals/cases/index.ts) include stolen quotes, invented text and a description of an existing system mistaken for new work.
 
-```json
-{
-  "id": "req-001",
-  "title": "Contact form",
-  "category": "feature",
-  "status": "confirmed",
-  "source_quote": "with a contact form",
-  "missing_details": ["Required fields", "Submission destination"]
-}
-```
+## Why keep two reviews?
 
-Invariant: `source_quote` for Confirmed/Unclear must be an exact substring of the original request. Missing items never invent quotes.
+A clear website specification can still leave payment and cancellation unsettled. Folding both into one score would hide what the freelancer needs to ask. The scope score measures project coverage. The separate commercial review lists each decision, its impact and a question.
 
-### Clause split rule (adopt)
+**Trade-off.** English rules can miss nuanced exceptions. A term marked **Stated** still needs review. The [commercial workflow tests](../tests/commercial/workflow.test.ts) check that answering a business question does not change delivery scope.
 
-For `"Build a simple contact form"`:
+## Why keep a guest draft alongside private projects?
 
-- Contact form → Confirmed
-- Simple → Unclear (with explanation)
-- Form fields / destination → Missing
+A reviewer can try the full workflow without registering. A single local draft keeps the handoff simple and makes the prototype usable without account infrastructure.
 
-Do not mark the whole requirement Unclear.
+**Trade-off.** A guest draft can be lost with the browser data. A reviewer who needs to return on another device can sign in with Clerk and save a private copy. Manual saves keep the owner in control of scope changes. Optimistic revision checks protect against overwriting a newer save from another tab.
 
----
+## Why limit assistant access?
 
-## 2. Round 2 priorities (72h)
-
-| Pri | Task |
-|---|---|
-| P0 | Next.js + monochrome UI + input |
-| P0 | Extraction + classification |
-| P0 | Exact source evidence + ambiguity |
-| P0 | Editable brief + checklist |
-| P0 | Client questions + copy |
-| P1 | Scope Gap Radar |
-| P1 | Basic Scope Drift Detector |
-| P0 | Tests, deploy, submission |
-
-Do not build: auth, profiles, settings, elaborate dashboards.
-
-### Round 3 promises
-
-1. Advanced Scope Change Impact Analyzer
-2. Decision Dependency Graph
-3. Acceptance Criteria / Definition-of-Done Builder
-
-### Judging weights
-
-Core workflow 30 · Technical depth 25 · Plan progress 20 · R3 improvements 15 · Usability 10
-
----
-
-## 3. Patterns to adopt (ranked)
-
-### P0 — ship in Round 2
-
-1. Quote-or-drop firewall (Pintu / Chxhat / Nirmal): every Confirmed/Unclear passes exact substring (prefer offsets). Unverifiable AI claims never become Confirmed.
-2. Hybrid pipeline (Nirmal / Himavanth / Chxhat): Azure proposes candidates; deterministic code verifies, classifies, fills Missing, builds brief.
-3. Rules override optimistic AI (Nirmal): if rules say Unclear/Missing and AI says Confirmed, rules win.
-4. Modifier vs meaning-dependent vague split (Chxhat / product direction): keep concrete noun Confirmed; isolate vague adjective as Unclear.
-5. Fixed completeness categories (Chxhat 11 / product Scope Gap Radar 7+): Missing = category never mentioned.
-6. Confirmed-only brief fields: unresolved → `"To be confirmed"`.
-7. Local negation + conflict pass (Pintu / Thanmay / Dark): `No payment but include login` must not exclude login.
-8. Rule-based fallback when Azure fails (Nirmal): judge demo never hard-fails.
-9. PII redaction before Azure call (Himavanth): restore after analysis for display.
-10. Labelled regression cases (Nirmal / Pintu / J-J22): every quote ⊆ source.
-
-### P1 — if P0 solid
-
-- Client reply re-audit (Dark / Rudra / Akhil)
-- Readiness score on fixed taxonomy (Nirmal / Akhil)
-- Question phase: before quote vs before kickoff (Adi)
-- Scope drift baseline diff (product Protect step)
-- Playwright happy-path (Chxhat)
-
-### Avoid copying
-
-- Shipping AI Confirmed without verification
-- Clause-global negation/hedge (Pintu/Rudra weakness)
-- Flattening nested form fields into top-level features (Rudra)
-- Manual promote-to-Confirmed without provenance (Rudra)
-- Claiming scope drift when only concatenating replies
-- Incomplete UI with polished README (J-J22 mismatch)
-- Heavy Gemini/Anthropic-specific SDKs; use Azure OpenAI chat completions + Zod schema
-
----
-
-## 5. Design read (design-taste + award-page-motion)
-
-Read as a freelancers / small-agency product tool: landing + workspace, Minimal · Professional · Monochrome, Next.js + Tailwind + shadcn. Marketing motion stays short; workspace motion is feedback, not cinema.
-
-| Dial | Value | Reason |
-|---|---|---|
-| DESIGN_VARIANCE | 5 | Monochrome professional; slight asymmetry OK, no chaos |
-| MOTION_INTENSITY | 5 | Landing: short authored beats; analyzer: opacity/transform feedback only |
-| VISUAL_DENSITY | 4 | Airy sections; dense evidence ledger where needed |
-
-Tokens: paper off-white, ink near-black (not `#000`), one grey scale, no blue accent, no purple. Pick one radius style and lock it.
-
-Landing motion ideas (landing only):
-
-1. Metaphor: vague client text resolves into verified ledger cells
-2. Hero: monochrome type + single request surface
-3. Scroll playhead: Confirmed / Unclear / Missing as distinct states
-4. Analyse click: commit → brief wave → results
-5. Reduced motion: show a resolved ledger poster instead of film
-
-Workspace UI is not a scroll film. Use design-taste rules for product chrome; award motion only for marketing/landing.
-
----
-
-## 6. Submission checklist (track)
-
-- [ ] Public deployed URL (no sign-in)
-- [ ] Public GitHub repo with commit history in build window
-- [ ] Updated Round 2 PDF (actual build + AI disclosure)
-- [ ] Completed features list
-- [ ] Tech + implementation details
-- [ ] Deviations from Round 1 (esp. Azure OpenAI)
-- [ ] Three Round 3 improvements
-- [ ] Incognito link test
-- [ ] Deployed app works without auth
-
-Disclose AI coding assistance per event rules.
+The five [MCP tools](../developer/tools.mdx) run locally for text. A saved project contains evidence that can identify clients, so the owner must grant access to one saved version. A token expires after one hour and saving invalidates it. Comparison stays read-only. This limits unattended access while leaving the decision to accept a change with the reviewer.

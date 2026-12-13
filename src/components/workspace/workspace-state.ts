@@ -1,5 +1,7 @@
 import { withCommercial } from "@/core/commercial/evaluate";
-import { assembleEvidence, type EvidenceFile } from "@/core/evidence/sources";
+import type { EvidenceFile } from "@/core/evidence/sources";
+import { isAnalysisStale } from "@/lib/projects";
+export { isAnalysisStale };
 import type { AnalysisResult, Requirement } from "@/lib/engine";
 import type { DriftReport } from "@/core/drift/compare";
 import type { ImpactReport } from "@/core/impact/analyze";
@@ -313,34 +315,4 @@ export function reducer(state: WorkspaceState, action: Action): WorkspaceState {
 export function parseStageParam(raw: string | null): WorkspaceStage {
   const parsed = workspaceStageSchema.safeParse(raw);
   return parsed.success ? parsed.data : "analyse";
-}
-
-export function isAnalysisStale({
-  request,
-  result,
-  sources = [],
-}: Pick<WorkspaceState, "request" | "result"> & {
-  sources?: EvidenceFile[];
-}): boolean {
-  if (!result) return false;
-  const { text, pages } = assembleEvidence(request, sources);
-  const saved = result.source_pages?.filter((p) => p.kind !== "reply") ?? [];
-  return (
-    text !== result.original_request ||
-    pages.length !== saved.length ||
-    pages.some((p, i) => {
-      const s = saved[i];
-      return (
-        p.start !== s.start ||
-        p.end !== s.end ||
-        p.source_id !== s.source_id ||
-        p.name !== s.name ||
-        p.kind !== s.kind ||
-        p.page !== s.page ||
-        p.revision !== s.revision ||
-        p.ocr_start !== s.ocr_start ||
-        p.confidence !== s.confidence
-      );
-    })
-  );
 }

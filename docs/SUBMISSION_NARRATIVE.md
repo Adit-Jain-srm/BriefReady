@@ -1,37 +1,79 @@
-# Round 2 submission narrative (BriefReady)
+# BriefReady
 
-Use this text when updating the Round 2 PDF/DOCX package.
+Adit Jain · CodeCrafters India 2026 · Implementation review
 
-## Product
+[Live demo](https://briefready-tan.vercel.app) · [Repository](https://github.com/Adit-Jain-srm/BriefReady) · [MCP guide](https://briefready-mcp.mintlify.site/)
 
-BriefReady clarifies vague client requests into an evidence-backed ledger. The hybrid design is intentional: an LLM (Azure OpenAI by default, OpenAI-compatible switch available) **proposes** candidates; a pure TypeScript verification engine **decides** status; the user keeps final control in Analyse → Resolve → Brief → Protect.
+## Which client instruction still stands?
 
-## Azure deviation (why not “chatbot wrapping”)
+A freelancer receives a proposal, a scope document and a screenshot of a client chat. The client has revised the budget, but the documents still disagree on the deposit and whether to build a dashboard. What can the freelancer safely include in the quote?
 
-Azure never independently establishes Confirmed. Every Confirmed / Unclear / Excluded claim needs a verbatim quote and validated offsets. Invented titles, stolen quotes, and prompt-injection spans are demoted or dropped. Missing Azure credentials fall back to a complete rules-only path.
+BriefReady ties requirements to the words that support them. Review the evidence in Analyse, ask focused questions in Resolve, export the work in Brief and check later changes in Protect.
 
-## Round 3 improvements
+![The live workspace shows a 25% deposit in the proposal and 40% in the scope document. The contact form has three matching excerpts.](demo/analysis.png)
 
-1. **Scope change impact analyzer** — compare thickens with severity + risk flags (Protect).
-2. **Decision dependency graph** — deterministic order for questions/conflicts (Resolve).
-3. **Acceptance / DoD builder** — proposed criteria from Confirmed deliverables/features; user confirm/reject before export (Brief).
+### Try it without files
 
-## Additional differentiators
+At briefready-tan.vercel.app, paste "Build a website with a contact form. Deposit 25%. Deposit 40%." Choose Analyse request, then Deposit. Both figures should appear beside a single question about the advance payment.
 
-- Unused-clause recovery (bounded second proposal)
-- Minimum clarification set targeting `ready_to_plan`
-- Safe client message composer
-- SHA-256 signed Confirmed-scope snapshots
-- Traceable work pack + TXT/DOCX/PDF export
+## Four files, one review
 
-## AI coding disclosure
+The demo uses a two-page proposal, a two-page Word document, a chat screenshot and two scanned pages with selectable headers. All seven source locations are synthetic.
 
-Significant AI coding assistance was used throughout design and implementation. Tests (`npm test`, `npm run eval`) and the verification firewall are the authority for correctness claims.
+### Multi-source evidence
 
-## Demo
+The browser reads PDF and DOCX text and runs English OCR on images and scans. A reviewer can move between matching excerpts and inspect page references. A supported revision keeps the earlier quote visible as superseded.
 
-Follow `docs/JUDGE_WALKTHROUGH.md` on the public Vercel URL (`https://briefready-tan.vercel.app`).
+| Decision | Evidence | Result |
+| --- | --- | --- |
+| Contact form | Proposal, scope and chat | One item with three excerpts |
+| Budget | $5,000 in the proposal, explicitly revised to $7,500 in chat | $7,500 confirmed |
+| Deposit | 25% and 40% on page 2 of the two documents | P1 commercial conflict |
+| Launch | May 12 in the scope, June 20 in the scan | Ask for a date |
+| Dashboard | Requested in the proposal, excluded in the scope | Leave the decision open |
 
-The workspace follows Analyse → Resolve → Brief → Protect on `/app?stage=…`. Drafts persist in `briefready:draft:v2`; landing ceremony uses `briefready:ceremony:request`.
+### Commercial safeguards
 
-Round 2 PDF package: `docs/BriefReady_aditjain2005_round2.pdf` (regenerate with `node scripts/build-round2-pdf.mjs`).
+The risk radar checks payment terms, deposits, milestones, revision limits, IP ownership, licensing, cancellation, handover and maintenance. Each open term has a priority, an explanation of the risk and a question. Commercial answers are tracked separately from project readiness.
+
+### After the client replies
+
+Enter 35% for the deposit and "Launch by June 20." for the deadline. Reload the draft. Both decisions persist and the dashboard stays unresolved. The brief carries the commercial review into TXT, DOCX and PDF. Confirmed work also produces tasks with requirement IDs and quotes.
+
+## What the engine checks
+
+### From the original plan to the current build
+
+Round 1 proposed rules for one pasted request. The working app adds an optional Azure OpenAI or OpenAI-compatible proposal step. It also supports file evidence, client replies, proposed acceptance criteria and comparisons that show the impact of changing scope.
+
+### Verification before confirmation
+
+Next.js streams a rules preview while the server prepares the final analysis. TypeScript checks source spans, negation, uncertainty and contradictions. A model suggestion alone cannot confirm a requirement. Rules remain available if the provider fails.
+
+### What the fingerprint covers
+
+Protect computes SHA-256 over the confirmed ledger. A reviewer can compare a revised request before replacing the draft. The fingerprint checks that the confirmed requirements still match. It cannot establish client identity or approval.
+
+### Privacy and limits
+
+Files stay in the browser. Extracted text and source metadata reach the server. Targeted masking reduces what a configured provider sees, but sensitive wording can remain. Guest drafts stay in this browser. A private save stores extracted text and review state on the server. Check OCR, amounts and unusual commercial clauses manually.
+
+### Evidence and disclosure
+
+The connected workspace release passed 262 tests across 44 files. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
+
+Significant AI coding assistance was used in design and implementation. This review includes changes through 13 December 2026, after the original Round 2 build.
+
+## Private projects and MCP
+
+A reviewer can work as a guest or sign in with Clerk to save a private project. Copying the browser draft is optional. Saving a change to confirmed scope requires a separate confirmation.
+
+![The local project library after a reviewer copied, edited and reopened a synthetic studio brief.](demo/projects.png)
+
+### What an assistant can do
+
+Five read-only Model Context Protocol tools analyse requests, identify gaps, retrieve questions, compare revisions and generate work packs. Text runs through the local rules engine. An owner can grant access to one saved analysis for an hour and revoke it earlier. The assistant cannot adopt changes.
+
+### What we verified
+
+In a local test with two Clerk accounts, only the owner could open or change the project. All five tools worked with the grant and a repeat call failed after revocation. The public demo stays in guest mode until production Clerk and database settings are supplied.

@@ -274,8 +274,7 @@ export function SourceIntake({
       )}
       <p className="text-xs text-muted">
         Files stay on this device. English OCR reads images. Analysis sends
-        extracted text and source details to BriefReady. This browser saves a
-        local draft. Up to {MAX_PAGES} pages total.
+        extracted text and source details to BriefReady. Up to {MAX_PAGES} pages total.
       </p>
     </div>
   );

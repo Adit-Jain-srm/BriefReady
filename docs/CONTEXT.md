@@ -1,49 +1,30 @@
-# BriefReady — session context (compaction-safe)
+# Contributor map
 
-## Critical rules
+[Quick start](../README.md#run-locally) · [System design](ARCHITECTURE_HYBRID.md) · [Checks](PROGRESS.md)
 
-1. Azure proposes. Verification engine decides. User keeps final control.
-2. Azure must never independently establish Confirmed.
-3. Confirmed / Unclear / Excluded need a verbatim `source_quote` plus validated offsets. Missing has an empty quote.
-4. Confirmed-only brief; unresolved stays `To be confirmed`.
-5. Submission plan v2.1 active: stage rail UI + R3 + extras + Vercel + export.
-6. Do not advertise third-party repo study in product docs or README.
-7. Self-review before presenting; prove with tests.
-8. Per wave: tests + edge cases → update docs/CONTEXT/PROGRESS → self-review → atomic commit + push → only then next wave.
+A change usually starts in one of three places. The browser owns intake and draft state. The server owns provider calls and HTTP validation. The core owns decisions about evidence and scope.
 
-## Active plan
+## Find the owner
 
-`.cursor/plans/submission_ready_briefready_7d13d8e9.plan.md` (v2.1)
+| Change | Entry points | Regression checks |
+| --- | --- | --- |
+| File types, extraction or progress | [Intake](../src/components/SourceIntake.tsx), [readers](../src/lib/intake), [worker preparation](../scripts/prepare-intake.mjs) | [DOCX](../tests/intake/docx.test.ts), [browser import](../scripts/verify-intake.mjs) |
+| Source order, OCR confidence or supersession | [Sources](../src/core/evidence/sources.ts), [reconciliation](../src/core/evidence/reconcile.ts), [source viewer](../src/components/workspace/SourcePages.tsx) | [Evidence](../tests/intake/evidence.test.ts), [cross-source cases](../tests/intake/integrated.test.ts) |
+| Candidate extraction or verification | [Rules](../src/core/rules), [merge](../src/core/merge), [analysis](../src/core/pipeline/analyze.ts) | [Verification tests](../tests/core/firewall.test.ts), [labelled examples](../src/evals/cases/index.ts) |
+| Business terms, priority or wording | [Recognition](../src/core/commercial/recognize.ts), [evaluation](../src/core/commercial/evaluate.ts), [question catalogue](../src/core/commercial/terms.ts), [radar](../src/components/workspace/CommercialRadar.tsx) | [Commercial tests](../tests/commercial), [browser review](../scripts/verify-commercial.mjs) |
+| Provider or preview | [Adapters](../src/server/providers), [stream](../src/server/usecases/analyze-stream.ts), [client](../src/lib/analyze-stream-client.ts) | [Stream parity](../tests/usecases/analyze-json-stream-parity.test.ts), [safe preview](../tests/usecases/analyze-stream-partial-safe.test.ts) |
+| Clarifications and replies | [Priority plan](../src/core/clarification/optimize.ts), [dependencies](../src/core/dependencies/graph.ts), [reply handling](../src/core/reply/apply.ts) | [Replies and readiness](../tests/core/drift-reply-readiness.test.ts), [Resolve](../tests/core/resolve-quality.test.ts) |
+| Brief and delivery | [Sections](../src/core/artifacts/brief.ts), [acceptance](../src/core/acceptance/build.ts), [tasks](../src/core/work-pack/build.ts), [exports](../src/server/usecases/export.ts) | [Document](../tests/core/export-document.test.ts), [downloads](../tests/usecases/export.test.ts) |
+| Scope changes | [Canonical scope](../src/core/snapshot/canonicalize.ts), [comparison](../src/server/usecases/compare.ts), [impact](../src/core/impact/analyze.ts) | [Snapshot](../tests/core/snapshot-canonicalize.test.ts), [provider fallback](../tests/usecases/compare-provider.test.ts) |
+| Navigation, storage or draft resets | [Stages](../src/lib/stages.ts), [store](../src/components/workspace/WorkspaceStore.tsx), [reducer](../src/components/workspace/workspace-state.ts), [storage](../src/lib/storage.ts) | [Workspace](../tests/workspace), [draft migration](../tests/lib/storage.test.ts) |
+| Private projects | [Clerk routing](../src/proxy.ts), [library and controls](../src/components/projects), [save validation](../src/server/projects/validate.ts), [storage](../src/server/projects/store.ts) | [Ownership and evidence](../tests/projects/projects.test.ts), [authenticated browser](../scripts/verify-projects.mjs) |
+| Assistant access | [SDK server](../src/mcp/server.ts), [shared tool outputs](../src/mcp/tools.ts), [token bridge](../src/app/api/mcp/context/route.ts) | [SDK client](../scripts/verify-mcp.mjs), [developer guide](../developer/index.mdx) |
+| Visual feedback and motion | [Landing](../src/components/landing), [feedback control](../src/components/FeedbackButton.tsx), [styles](../src/app/styles) | [Interaction checks](../tests/workspace/interaction.test.ts), [motion guide](MOTION_THESIS.md) |
 
-### Progress (2026-12-05)
+## Review a change
 
-- Backend Waves 0–3 complete (see PROGRESS)
-- Submission plan v2.1 waves F0–F6 + R3 + X* implemented
-- Public URL: https://briefready-tan.vercel.app
-- Judge path: `docs/JUDGE_WALKTHROUGH.md`
-
-## Layout
-
-- `src/core/` — pure analysis engine
-- `src/server/` — API use-cases, Azure, privacy
-- `src/app/` — UI + thin API routes
-- `src/evals/` — labelled fixtures + harness
-- `PRODUCT.md` / `DESIGN.md` / `docs/MOTION_THESIS.md` — product registers + motion lock
-
-## Stage rail
-
-Analyse → Resolve → Brief → Protect (`/app?stage=`)
-
-## Firewall
-
-1. Exact evidence verification
-2. Semantic consistency
-3. Rules have final authority
-4. Uncertainty defaults to Unclear
-5. Confirmed-only brief (open conflicts stay TBC)
-
-## APIs
-
-- `POST /api/analyze`
-- `POST /api/compare`
-- `POST /api/reply`
+- When changing the result shape, follow it through [schemas](../src/core/domain/schemas.ts), [API routes](../src/app/api), saved drafts and downloads. A previous draft can outlive a deployment.
+- For a new extraction rule, include one positive example and a nearby counterexample. Check the source slice, status and downstream brief. Test repeated wording and negation across page boundaries.
+- For a new commercial decision, check the question order, source label and response after reload. A commercial-only reply must leave the project ledger and fingerprint unchanged.
+- For a project or tool change, exercise both a second account and a stale tab. Confirm that a revoked token stops working, that edits stay private and that comparisons leave saved scope unchanged.
+- For a UI change, verify the same action by keyboard and on a narrow screen. Confirm that returning from evidence restores context and that a cancelled action leaves the draft intact.

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "BriefReady MCP",
+  "colors": { "primary": "#205B43", "light": "#86C59A", "dark": "#16422F" },
+  "navigation": {
+    "groups": [
+      { "group": "Use BriefReady", "pages": ["index", "connect"] },
+      { "group": "Reference", "pages": ["tools", "verification"] }
+    ]
+  },
+  "navbar": { "links": [{ "label": "Source", "href": "https://github.com/Adit-Jain-srm/BriefReady" }] }
+}

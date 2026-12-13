@@ -1,67 +1,77 @@
-# BriefReady progress
+# Implementation and verification record
 
-## Process (per wave)
+**Connected workspaces release** · 13 December 2026 · [Live app](https://briefready-tan.vercel.app)
 
-1. Implement wave
-2. Unit + edge-case tests
-3. Update `docs/CONTEXT.md` + this file
-4. Self-review
-5. Atomic git commit + push
-6. Only then start the next wave
+## What changed
 
-## Submission plan v2.1
+| Milestone | Scope |
+| --- | --- |
+| [Round 1 plan](BriefReady_aditjain2005_round1.pdf) | A pasted request, rules-based checks, an editable brief and a comparison step. The [original Word document](BriefReady_aditjain2005.docx) is historical. |
+| [December 6 build](https://github.com/Adit-Jain-srm/BriefReady/commit/d6c20fe1cead525911465ba8b1e94aee911a2805) | Four workspace stages, provider proposals, scope verification, replies, planning, comparison and exports. |
+| [December 8 presentation](https://github.com/Adit-Jain-srm/BriefReady/commit/b363a9ca965455878b5ea66445cb2cf2b52bf9cd) | Landing presentation and selection contrast changes. |
+| [December 12 build](https://github.com/Adit-Jain-srm/BriefReady/commit/1f6c16d31c8e93fe192d1e2326ed952227635c35) | Streaming analysis, source inspection and workspace interaction updates. |
+| [December 13 build](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) | Document and image intake, source reconciliation, commercial safeguards and browser verification. |
+| Connected workspaces | Five read-only MCP tools, private projects with Clerk and libSQL, explicit save confirmation and revocable access to one saved version. |
 
-| Wave | Scope | Status | Commit |
-|---|---|---|---|
-| F0 | PRODUCT/DESIGN/MOTION_THESIS, draft v2 | Complete | `11124c4` |
-| F1 + core R3/X packages | Stage rail + impact/graph/etc core | Complete | `5e7a5e0` |
-| F2–F6 / remaining UI + APIs + Vercel | Landing, export, providers, recovery, UI wire, deploy | Complete | `7f2cb37` |
-| Verification pass | Bugbot + plan-gap fixes (impact route, acceptance, ceremony, export, crypto split) | In progress | — |
+The [current implementation brief](BriefReady_aditjain2005_Implementation.pdf) covers the later work as well as the original build. It is a separate record from the earlier Round 2 submission. The [developer guide](../developer/index.mdx) covers the MCP client. The public website runs in guest mode until production authentication and remote storage are configured.
 
-## Backend wave status (complete)
+## Reproduce the checks
 
-| Wave | Scope | Status | Commit |
-|---|---|---|---|
-| 0 | `src/core` + `src/server` restructure, Zod result schema, merge/conflict harden, PII restore, thin analyze API | Complete | `73569ba` |
-| 1a | Evidence identity, entailment, injection quarantine, intent ontology | Complete | `73569ba` |
-| 1b | First-class conflict ledger + gated Azure questions + multi-match timelines | Complete | `4e0493c` |
-| 2 | Drift + reply APIs + readiness | Complete | `1468305` |
-| 2b | Coverage ledger, open-vocab, quote-repair, invention audit | Complete | `75042c8` |
-| 3 | Labelled eval harness | Complete | `710b0d5` |
-| — | Plan self-review remediations | Complete | `6ef76f4` |
+Use Node.js 24, npm and a clean checkout. The reviewed build used Node.js 24.3.0. Provider credentials are optional. Set `BRIEFREADY_FORCE_RULES=1` in the environment when running the suite in a configured workspace.
 
-## Wave 3 deliverables
-
-- `src/evals/cases`: 8 labelled fixtures (clause split, negation, Azure hallucinated title, fabricated quote, conflicting deadlines, current-state, reply settle, drift add)
-- `src/evals/assert.ts` + `run.ts`: checks for quote ⊆ source, claim status, conflicts, invented brief lines, reply/drift
-- `npm run eval` runs `tests/evals/harness.test.ts`
-- Gate: `npm test` and `npm run eval` both green
-
-## Earlier waves
-
-See git history `73569ba` … `75042c8` for Waves 0–2b (firewall, conflicts, drift/reply, coverage/audit).
-
-## Post-wave plan audit (`6ef76f4`)
-
-Closed against `.cursor/plans/backend_novel_integration_28f46f03.plan.md`:
-
-- `readiness` on every `AnalysisResult`
-- Confirmed checklist limited to deliverable / feature / pages
-- Compare + reply responses Zod-validated at the use-case boundary
-- `tests/api/routes.test.ts` added
-- Current-state eval rejects Confirmed WordPress/blog from "already have"
-
-Accepted deviations:
-
-- Routes under `src/app/api/*` (Next thin adapters), not `src/server/api/*`
-- Temporary `@/lib/engine` re-export kept for UI
-- Rules extract runs inside `analyzeRequest` after Azure returns (sequential). Correctness is fine; parallel latency is deferred.
-
-## Test commands
-
-```bash
+```sh
+npm ci
 npm test
 npm run eval
+npm run lint -- --max-warnings=0
 npm run typecheck
+npm run verify:mcp
 npm run build
 ```
+
+| Check | Observed result at the reviewed build |
+| --- | --- |
+| [Vitest suites](../tests) | 262 tests passed across 44 files. |
+| [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
+| Static checks and production build | Type checking, lint and the Next.js production build passed. |
+| [MCP stdio](../scripts/verify-mcp.mjs) | An SDK client discovered five tools and checked their read-only annotations, excerpts, risk, comparison, tasks and input errors. |
+
+## Browser checks
+
+Run these **sequentially** after the production build. Each starts and stops a local server on `127.0.0.1:4193`. Install Chrome or set `CHROME_PATH` to a Chromium executable. The default runs force rules-only analysis at 1440 × 900 and 375 × 812. The phone viewport requests reduced motion.
+
+```sh
+npm run verify:intake
+npm run verify:commercial
+```
+
+| Scenario | Observed result |
+| --- | --- |
+| [File intake](../scripts/verify-intake.mjs) | Four files produced seven source locations. Three excerpts supported the contact form. The newer budget superseded $5,000. The conflicting dates and dashboard stayed outside the initial fingerprint. |
+| Replies and comparison | A 35% deposit and June 20 deadline persisted after reload. The dashboard dispute stayed open. Cancelling adoption retained the files. Confirming replacement cleared the attachments. |
+| [Commercial review](../scripts/verify-commercial.mjs) | The separate paste-only case went from five open terms to four after the deposit answer. A tentative cancellation stayed open. Specific answers brought all nine terms to Stated. |
+| Downloads | The checks parsed TXT, DOCX and PDF content for commercial decisions and file evidence. |
+
+Screenshots, example documents and parsed results are written under `test-results/intake/` and `test-results/commercial/`. These local outputs are ignored by Git. The [demo pack](demo/briefready-sources.zip) contains just the four synthetic inputs used by the intake scenario.
+
+### Private projects
+
+Configure a [Clerk development instance](../README.md#save-a-private-project) before building. After the other browser checks finish, run `npm run verify:projects`. This starts the production build on `localhost:4193`, creates two temporary Clerk test accounts, uses a separate SQLite file under `test-results/projects/` and removes the accounts on exit.
+
+- The owner copied a browser draft, edited and renamed it, then reloaded the saved brief. Anonymous access returned 401. The second account could neither find the project in its list nor open, update, delete or authorise it.
+- All five tools read the saved project without disclosing an edited private note. After revocation the same client could no longer read the work pack.
+- Cancelling a scope change preserved the prior request. Approving it saved the new request. Deletion removed the project and left the original browser draft intact.
+- [Storage tests](../tests/projects/projects.test.ts) cover reopening the database, stale revisions, grant expiry, replacement and invalidation on save, evidence validation and the Vercel configuration guard.
+
+### Optional provider check
+
+```sh
+npm run verify:intake -- --live
+npm run verify:commercial -- --live
+```
+
+These commands use the local production server with the configured provider and a desktop viewport. They send synthetic text to the provider and can incur charges. They require a successful provider response. The earlier [file and commercial release](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) also passed both workflows on the public deployment. The private project checks above use local storage and development accounts.
+
+## Refresh the submission
+
+Edit the [narrative](SUBMISSION_NARRATIVE.md) and run `node scripts/build-submission.mjs` from the repository root. Each second-level heading starts a page. The generator reads the screenshot and links from the narrative and checks for footer overflow. Inspect the output, then follow the [walkthrough](JUDGE_WALKTHROUGH.md) in a private window before sharing it.

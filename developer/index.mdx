@@ -1,0 +1,49 @@
+---
+title: "Run the MCP server"
+description: "Connect an assistant to BriefReady and check a client request without changing saved scope."
+---
+
+BriefReady exposes five read-only tools over the Model Context Protocol (MCP). A client starts a local process and communicates over standard input and output. For pasted requests, the process runs BriefReady’s TypeScript rules locally. You can also [connect one saved project](/connect).
+
+## Install
+
+Use Node.js 24 and npm. From a checkout of [BriefReady](https://github.com/Adit-Jain-srm/BriefReady), run the following commands.
+
+```sh
+npm ci
+npm run verify:mcp
+```
+
+The check starts a server, lists its tools and calls all five through the SDK. Text analysis needs no Clerk, model key or Next.js server.
+
+## Configure your client
+
+Add a server to a client that supports stdio. Replace the working directory with the absolute path to your checkout. The client must start the process in that directory so that Node can resolve `tsx` and the TypeScript aliases.
+
+```json
+{
+  "mcpServers": {
+    "briefready": {
+      "command": "node",
+      "args": ["--import", "tsx", "src/mcp/stdio.ts"],
+      "cwd": "/path/to/BriefReady"
+    }
+  }
+}
+```
+
+If your client has no `cwd` field, use `npm` with `["--silent", "--prefix", "/path/to/BriefReady", "run", "mcp"]`. On Windows use the npm executable supported by the client. Keep `--silent` so npm banners stay off the protocol stream.
+
+## Check a decision
+
+Call `briefready_get_work_pack` with this JSON argument.
+
+```json
+{
+  "request": "Build a website with a contact form. No payment gateway."
+}
+```
+
+Expect tasks for the website and contact form. The excluded payment gateway should have no task. Inspect the requirement IDs and evidence quotes before using the output.
+
+[See every tool and its arguments](/tools)
