@@ -76,7 +76,9 @@ When the user retries unchanged evidence, the [workspace](../src/components/work
 
 ## Project navigation and storage
 
-The homepage and workspace link to [Projects](https://briefready-tan.vercel.app/projects) and the [MCP guide](https://briefready-mcp.mintlify.site/). The guide opens in another tab. The [legacy redirect](../next.config.ts) forwards `/app/projects` to `/projects` with the project ID and stage intact.
+A pasted request with multiple budget amounts gets a text source page so that the same reconciliation as file intake can preserve conflicting or superseded quotes. Replies keep their own provenance. Later-phase features stay outside confirmed tasks and fingerprints. [Regression cases](../tests/intake/round3.test.ts) cover amounts and intent across inputs.
+
+The homepage and workspace link to [Projects](https://briefready-tan.vercel.app/projects) and the [MCP guide](https://briefready-tan.vercel.app/docs/mcp). The guide opens in another tab. The [legacy redirect](../next.config.ts) forwards `/app/projects` to `/projects` with the project ID and stage intact.
 
 | Entry point | Persistence | Boundary |
 | --- | --- | --- |
@@ -138,9 +140,15 @@ Missing authentication returns 401 on enabled project routes. A changed session 
 
 ### MCP transport
 
-The [SDK server](../src/mcp/server.ts) runs over stdio. Text inputs go directly to `analyzeRequest` in the local process. A caller supplies either `request` or `project: true`. Comparison takes `revised` and either `baseline` or the connected project. There is no tool for writing, adopting, authorising or listing projects.
+The [SDK server](../src/mcp/server.ts) exposes the same five read-only tools over two transports. [Streamable HTTP](../src/app/api/mcp/route.ts) accepts stateless JSON-RPC POSTs at `/api/mcp`. It restricts browser origins, caps requests at 256 KiB and applies a per-instance rate limit. Its tool schemas omit project access. The [interactive guide](https://briefready-tan.vercel.app/docs/mcp) uses the SDK against this route.
+
+Local stdio can also read a granted snapshot. Text inputs go directly to `analyzeRequest` in the local process. A caller supplies either `request` or `project: true`. Comparison takes `revised` and either `baseline` or the connected project. There is no tool for writing, adopting, authorising or listing projects.
 
 For a connected call the server uses a fixed origin and token from its private environment. The [context endpoint](../src/app/api/mcp/context/route.ts) is an internal HTTP bridge, distinct from the MCP transport. It checks the SHA-256 digest of a random 32-byte token and its one-hour expiry on every call. Rotation, revocation, saving and deletion end access. [Tool projections](../src/mcp/tools.ts) expose evidence, questions, gaps, comparisons or tasks. Quotes can contain sensitive text. Connect only a trusted client and review the [tool examples](../developer/tools.mdx).
+
+## Guided demo and pitch
+
+The [demo](../src/app/demo/DemoWorkspace.tsx) opens the sample ZIP using the normal extraction path and an isolated in-memory draft. It bypasses guest storage. Refreshing it restarts extraction. The [pitch](../src/app/pitch/page.tsx) plays the repository MP4 with captions generated from the SRT at build time.
 
 ## HTTP interface
 

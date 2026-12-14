@@ -3,7 +3,13 @@ title: "Run the MCP server"
 description: "Connect an assistant to BriefReady and check a client request without changing saved scope."
 ---
 
-BriefReady exposes five read-only tools over the Model Context Protocol (MCP). A client starts a local process and communicates over standard input and output. For pasted requests, the process runs BriefReady’s TypeScript rules locally. You can also [connect one saved project](/connect).
+BriefReady exposes five read-only tools over the Model Context Protocol (MCP). [Try all five tools in your browser](https://briefready-tan.vercel.app/docs/mcp) or use a compatible client.
+
+## Connect over Streamable HTTP
+
+Enter `https://briefready-tan.vercel.app/api/mcp` as the server URL. No credentials are required. This endpoint uses stateless JSON responses over POST. Only submit text you are comfortable sending to the server. It cannot read private projects or browser storage.
+
+For private text, run the local process over standard input and output instead. Local stdio uses BriefReady’s TypeScript rules on your machine. Only this transport can [connect one saved project](/connect).
 
 ## Install
 

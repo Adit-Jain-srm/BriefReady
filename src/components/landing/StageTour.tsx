@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowDownRight, ArrowRight } from "@phosphor-icons/react";
 import { WORKSPACE_STAGES } from "@/lib/stages";
@@ -101,12 +102,14 @@ export function StageTour({ still, onUse, onStart }: Props) {
             <span>clear briefs.</span>
           </h1>
           <p>
-            Paste a client message. See what’s agreed, ask what’s missing and
-            export a brief backed by their exact words.
+            Compare client messages, documents and screenshots. Trace each decision to its source before you quote.
           </p>
           <button className="start-request" onClick={onStart} type="button">
             Analyse a request <ArrowRight aria-hidden size={23} weight="bold" />
           </button>
+          <Link href="/demo" className="demo-link">
+            Try the complete demo <ArrowDownRight aria-hidden size={19} weight="bold" />
+          </Link>
         </div>
         <a href="#workflow" className="story-cue">
           <ArrowDown size={16} aria-hidden /> How it works

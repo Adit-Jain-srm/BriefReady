@@ -47,6 +47,7 @@ export function isLocallyNegated(
   if (idx === -1) {
     return NEGATION_PATTERNS.some((re) => re.test(clause));
   }
+  if (isFeature && /^(?:\s+(?:gateway|integration|module|feature))?\s+(?:(?:is|are|will be)\s+)?(?:not\s+(?:included|needed|required|in scope|part of)|excluded|out of scope)\b/i.test(clause.slice(idx + quote.length))) return true;
   const removal = featureRemoval(clause.slice(0, idx));
   if (removal === "keep") return false;
   if (isFeature && removal) return true;

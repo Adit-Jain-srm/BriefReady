@@ -10,6 +10,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "verify:demo": "node scripts/verify-demo.mjs",
     "verify:commercial": "node scripts/verify-commercial.mjs",
     "verify:intake": "node scripts/verify-intake.mjs",
     "mcp": "tsx src/mcp/stdio.ts",

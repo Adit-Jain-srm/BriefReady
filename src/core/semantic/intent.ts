@@ -25,15 +25,60 @@ export function inferIntent(
   span: { start: number; end: number } | null,
 ): RequirementIntent {
   if (candidate.intent) return candidate.intent;
-  if (candidate.proposed_status === "excluded" || candidate.polarity === "exclude") {
+  if (
+    candidate.proposed_status === "excluded" ||
+    candidate.polarity === "exclude"
+  ) {
     return "exclusion";
   }
 
   const clause =
     span != null ? clauseAround(source, span.start, span.end) : source;
 
+  if (
+    span &&
+    ["feature", "deliverable", "pages"].includes(candidate.category)
+  ) {
+    // Tie timing to the item, so "contact form now and dashboard in
+    // phase 2" keeps the form and defers only the dashboard.
+    const prefix = source
+      .slice(0, span.start)
+      .split(/[.!?;\n]/)
+      .at(-1)!;
+    const suffix = source
+      .slice(span.end)
+      .split(/[.!?;\n,]|\b(?:but|and|while|then)\b/i)[0];
+    const before = prefix
+      .split(/\b(?:but|while|then)\b|,\s*(?=(?:for launch|now)\b)/i)
+      .at(-1)!;
+    const local = before + " " + suffix;
+    if (
+      /\b(?:if (?:the )?(?:budget|time|funding) (?:allows?|permits?)|if (?:affordable|feasible|approved)|subject to (?:budget|approval))\b/i.test(
+        local,
+      )
+    )
+      return "preference";
+    const launch =
+      /\b(?:now|for launch|in phase (?:one|1))\b/i.test(suffix) &&
+      !/\b(?:not now|later|phase (?:two|2))\b/i.test(suffix);
+    const now =
+      /\b(?:now required for launch|moved (?:up )?to launch|needed at launch|bring forward)\b/i;
+    if (
+      !launch &&
+      !now.test(local) &&
+      /\b(?:phase\s*(?:[2-9]|two|three)|later phase|after (?:the )?launch|post[- ]launch|future (?:release|version)|later on)\b/i.test(
+        local,
+      )
+    )
+      return "deferred";
+    if (/^\s*(?:is\s+)?(?:for\s+)?later\b/i.test(suffix)) return "deferred";
+  }
+
   if (CURRENT_STATE.test(clause)) return "current_state";
-  if (CLIENT_SUPPLIES.test(clause) && /logo|copy|content|assets|brand/i.test(clause)) {
+  if (
+    CLIENT_SUPPLIES.test(clause) &&
+    /logo|copy|content|assets|brand/i.test(clause)
+  ) {
     return "constraint"; // ownership / supply constraint, not a deliverable to build
   }
   if (PREFERENCE.test(clause)) return "preference";
@@ -60,6 +105,12 @@ export function adjustStatusForIntent(
   status: RequirementStatus,
   intent: RequirementIntent,
 ): { status: RequirementStatus; note?: string } {
+  if (intent === "deferred" && status === "confirmed") {
+    return {
+      status: "unclear",
+      note: "Requested for a later phase. Confirm timing before adding it to launch scope.",
+    };
+  }
   if (intent === "current_state" && status === "confirmed") {
     return {
       status: "unclear",

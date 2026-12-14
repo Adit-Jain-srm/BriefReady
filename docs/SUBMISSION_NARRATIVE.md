@@ -2,7 +2,7 @@
 
 Adit Jain · CodeCrafters India 2026 · Implementation review
 
-[Live demo](https://briefready-tan.vercel.app) · [Repository](https://github.com/Adit-Jain-srm/BriefReady) · [MCP guide](https://briefready-mcp.mintlify.site/)
+[Live demo](https://briefready-tan.vercel.app) · [Repository](https://github.com/Adit-Jain-srm/BriefReady) · [MCP guide](https://briefready-tan.vercel.app/docs/mcp)
 
 ## Which client instruction still stands?
 
@@ -58,11 +58,11 @@ Protect computes SHA-256 over the confirmed ledger. A reviewer can compare a rev
 
 Files stay in the browser. Extracted text and source metadata reach the server. Targeted masking reduces what a configured provider sees, but sensitive wording can remain. Guest drafts stay in this browser. A private save stores extracted text and review state on the server. Check OCR, amounts and unusual commercial clauses manually.
 
-### Evidence and disclosure
+### Test evidence
 
-The final release passed 299 tests across 46 files, including 11 evaluation checks. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
+The final release passed 327 tests across 47 files, including 11 evaluation checks. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
 
-Significant AI coding assistance was used in design and implementation. This review includes changes through 13 December 2026, after the original Round 2 build.
+[Watch the walkthrough](https://briefready-tan.vercel.app/pitch) and [try the same files](https://briefready-tan.vercel.app/demo) without replacing a guest draft.
 
 ## Private projects and MCP
 
@@ -72,7 +72,7 @@ The public site saves named projects in the current browser profile. The local s
 
 ### What an assistant can do
 
-Five read-only Model Context Protocol tools analyse requests, identify gaps, retrieve questions, compare revisions and generate work packs. Text runs through the local rules engine. An owner can grant access to one saved analysis for an hour and revoke it earlier. The assistant cannot adopt changes.
+Five read-only Model Context Protocol tools analyse requests, identify gaps, retrieve questions, compare revisions and generate work packs. Text runs through the shared rules engine over public Streamable HTTP or local stdio. An owner can grant access to one saved analysis for an hour and revoke it earlier. The assistant cannot adopt changes.
 
 ### What we verified
 

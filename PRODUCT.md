@@ -22,7 +22,9 @@ One guest draft, including extracted text and replies, lives in this browser. Us
 
 ## Private projects and assistant access
 
-The [public Projects page](https://briefready-tan.vercel.app/projects) saves named projects to IndexedDB in the current browser profile. Anyone using that profile can open them. The guest draft remains separate. Clearing site data removes both. The **MCP docs** link opens the [developer guide](https://briefready-mcp.mintlify.site/) in a new tab.
+The [four-file demo](https://briefready-tan.vercel.app/demo) is isolated from the guest draft. Refresh to run the example again. The [pitch](https://briefready-tan.vercel.app/pitch) follows the same case. The public [MCP guide](https://briefready-tan.vercel.app/docs/mcp) runs five read-only tools against text over Streamable HTTP. Only local stdio accepts saved-project grants.
+
+The [public Projects page](https://briefready-tan.vercel.app/projects) saves named projects to IndexedDB in the current browser profile. Anyone using that profile can open them. The guest draft remains separate. Clearing site data removes both. The **MCP docs** link opens the [developer guide](https://briefready-tan.vercel.app/docs/mcp) in a new tab.
 
 On a configured local server, **Projects** opens a separate Clerk sign-in. Choose **Browser projects** to use device storage without signing in. Start with a blank project or explicitly copy the guest draft, including its extracted text and replies. Each project has one owner. Private edits stay in the open tab until **Save changes**. Reanalyse changed inputs before saving. If the confirmed requirements differ, the app asks before replacing the saved version. Open a stale project again to see the latest version.
 

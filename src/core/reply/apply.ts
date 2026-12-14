@@ -8,6 +8,7 @@ import {
   checkCommercialAnswer,
   withCommercial,
 } from "@/core/commercial/evaluate";
+import { hasMultiplePrices, pastePage } from "@/core/evidence/sources";
 import { reconcileEvidence } from "@/core/evidence/reconcile";
 import { conflictFamily, hasHedge } from "@/core/semantic";
 import { analyzeRequest, type AnalyzeOptions } from "@/core/pipeline/analyze";
@@ -276,15 +277,18 @@ export function replayReplies(
   const combined = evidenceCorpus({ ...base, reply_evidence: replyEvidence });
   if (
     replyEvidence.length > MAX_EVIDENCE_CHARS ||
-    (!base.source_pages && combined.length > MAX_REQUEST_CHARS)
+    (!base.source_pages?.some((p) => p.kind !== "text" && p.kind !== "reply") &&
+      combined.length > MAX_REQUEST_CHARS)
   )
     throw new ReplyLimitError(
       "Shorten the request or reply. Pasted text and replies share a 20,000 character limit. File-backed replies allow up to 60,000 characters.",
     );
   const replyStart = base.original_request.length + REPLY_SEPARATOR.length;
+  // A first revision in a reply may introduce the second price. Its
+  // coordinates must never be attributed to the original pasted request.
   const sourcePages = base.source_pages?.filter(
     (page) => page.kind !== "reply",
-  );
+  ) ?? (hasMultiplePrices(combined) ? [pastePage(base.original_request)] : undefined);
   sourcePages?.push({
     source_id: "reply",
     kind: "reply",

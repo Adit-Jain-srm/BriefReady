@@ -13,6 +13,14 @@ npm run verify:mcp
 
 This launches a real stdio client and server. It checks discovery, quoted text, exclusions, commercial conflicts and a read-only comparison. An assistant can inspect results but cannot promote a claim into confirmed scope.
 
+## Check the public endpoint
+
+```sh
+npm run verify:mcp -- --http https://briefready-tan.vercel.app
+```
+
+The SDK calls both transports with synthetic inputs. It checks the revised price, verifies that HTTP tool schemas omit private projects and tests origin and body size limits. To test the same endpoint locally, substitute the origin of your running Next.js server.
+
 ## Check the connected path
 
 Use Clerk development keys only. This browser test creates two temporary Clerk test identities, uses an isolated local database and removes the identities after the run. It requires Chrome, network access and port 4193.

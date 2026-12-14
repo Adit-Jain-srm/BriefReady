@@ -1,6 +1,6 @@
 # Implementation and verification record
 
-**Final release** · 13 December 2026 · Reviewed 14 December 2026 · [Live app](https://briefready-tan.vercel.app)
+**Final release** · 14 December 2026 · [Live app](https://briefready-tan.vercel.app)
 
 ## What changed
 
@@ -32,7 +32,7 @@ npm run build
 
 | Check | Observed result at the reviewed build |
 | --- | --- |
-| [Vitest suites](../tests) | 312 tests passed across 46 files on 14 December. The 13 December product report records the original 299. |
+| [Vitest suites](../tests) | 327 tests passed across 47 files on 14 December 2026. |
 | Clean installation | The initial audit flagged three development packages. With Vitest 4.1.12, `npm ci` completed and `npm audit` reported zero vulnerabilities on 13 December 2026. The production dependency versions stayed unchanged. |
 | [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
 | Static checks and production build | Type checking, lint and the Next.js production build passed. |
@@ -40,12 +40,23 @@ npm run build
 
 ## Follow-up review · 14 December 2026
 
-The review added 13 regression cases across two suites.
+The [price and intent suite](../tests/intake/round3.test.ts) adds 15 cases for revised and competing amounts, reply provenance, future phases, preferences, exclusions and matching MCP output. The [demo check](../scripts/verify-demo.mjs) plays the captioned pitch and then runs the sample without overwriting an existing draft. It verifies the $7,500 citation, three matching contact form excerpts, competing deposits, a 35% answer, a login revision and all five HTTP tool responses.
+
+An earlier review added 13 regression cases across two suites.
 
 - [Requirement decisions](../tests/intake/decisions.test.ts) check repeated instructions to retain features, a separate removal in the same sentence and a conflicting exclusion across sources. A disputed feature stays out of the work pack.
 - [Commercial decisions](../tests/commercial/decisions.test.ts) check alternative fees, currency ranges, the difference between a contract price and a cancellation fee, and the distinction between a deposit and the balance due on delivery.
 
 The desktop and mobile retry scenario now checks both the retained features and the unresolved cancellation fee. A separate MCP client check verified the corresponding quotes, open questions, work pack and unchanged comparison.
+
+## Public protocol and demo checks
+
+```sh
+npm run verify:mcp -- --http https://briefready-tan.vercel.app
+npm run verify:demo -- --public
+```
+
+The first check starts a local stdio process and then connects to the deployed MCP service. The second uses fresh desktop and mobile browser contexts. For local checks, omit `-- --public` and use `npm run verify:demo` after building.
 
 ## Browser checks
 
@@ -69,7 +80,7 @@ npm run verify:reliability
 | Unsaved edits | Browser Back prompted before leaving changed projects, including a newly created project. |
 | Downloads | The checks parsed TXT, DOCX and PDF content for commercial decisions and file evidence. |
 
-See the [browser project list](demo/browser-projects.png) and [private library](demo/projects.png). Run `npm run verify:navigation -- --public` to exercise the deployed site with a fresh browser profile. This opens the Mintlify guide and sends synthetic requests to the live analysis provider. It creates and deletes only local test projects.
+See the [browser project list](demo/browser-projects.png) and [private library](demo/projects.png). Run `npm run verify:navigation -- --public` to exercise the deployed site with a fresh browser profile. This opens the first-party MCP guide and sends synthetic requests to the live analysis provider. It creates and deletes only local test projects.
 
 Screenshots, example documents and parsed results are written under `test-results/navigation/`, `test-results/intake/` and `test-results/commercial/`. These local outputs are ignored by Git. The [demo pack](demo/briefready-sources.zip) contains just the four synthetic inputs used by the intake scenario.
 

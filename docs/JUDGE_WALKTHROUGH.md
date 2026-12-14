@@ -6,6 +6,16 @@
 
 Use a private window with browser storage enabled. Starting a request from the landing page replaces the guest draft. Named projects remain separate.
 
+## Quick run without setup
+
+1. [Watch the pitch](https://briefready-tan.vercel.app/pitch) or [start the guided demo](https://briefready-tan.vercel.app/demo). The demo extracts the four files, including English OCR. It leaves your own draft alone.
+2. Choose **Check budget**, then **Trace contact form**. Switch between the three matching excerpts. Open **Review risks → Agreement summary** and select **Deposit**. Both percentages need a decision.
+3. Select **Answer in Resolve**, enter `35%` and apply it. The budget stays at $7,500. The dashboard is still disputed.
+4. In **Protect**, select **Add a sample revision → Compare scope**. Check the proposed login before adopting anything.
+5. In the [MCP guide](https://briefready-tan.vercel.app/docs/mcp) choose **Run all 5 tools** to see responses from the public server.
+
+**Refreshing the demo restarts it.** For persistence, file ordering and export checks, use the regular workspace below.
+
 ## 1. Bring four sources together
 
 Extract the ZIP. On the landing page, choose **Add files**. Add the four files below in order, one at a time if needed. Use **Move earlier** to correct the order. Leave **Revision of earlier sources** unchecked. The screenshot contains its own revision wording.
@@ -65,7 +75,7 @@ Expect **five open commercial terms**. Use **Answer in Resolve** on Deposit. Ent
 
 1. From the workspace, follow **Projects** to the [browser library](https://briefready-tan.vercel.app/projects). Enter a name, tick **Copy my browser draft** and select **Create project**.
 2. Edit the name or a section under **Brief**, choose **Save changes**, then reload. Select **My projects** to reopen the copy or **Browser draft** to return to the original.
-3. Open **MCP docs**. The [Mintlify guide](https://briefready-mcp.mintlify.site/) opens in a separate tab. Only the local private workspace can issue a token for a saved project.
+3. Open **MCP docs**. The [interactive guide](https://briefready-tan.vercel.app/docs/mcp) opens in a separate tab. Only the local private workspace can issue a token for a saved project.
 
 ## Optional local demonstration of private projects
 

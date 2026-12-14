@@ -1,0 +1,139 @@
+1
+00:00:00,100 --> 00:00:02,080
+Four files. Two prices.
+
+2
+00:00:02,180 --> 00:00:03,580
+Which one do you quote?
+
+3
+00:00:04,000 --> 00:00:05,920
+BriefReady reads PDFs,
+
+4
+00:00:05,990 --> 00:00:07,920
+Word documents, and screenshots.
+
+5
+00:00:08,110 --> 00:00:09,320
+Open the demo.
+
+6
+00:00:09,390 --> 00:00:12,240
+Watch all four files turn into one project.
+
+7
+00:00:12,290 --> 00:00:13,310
+The new budget?
+
+8
+00:00:13,380 --> 00:00:15,110
+$7,500.
+
+9
+00:00:15,170 --> 00:00:17,740
+And here's the exact message
+that changed it.
+
+10
+00:00:18,000 --> 00:00:20,540
+The original files stay in your browser.
+
+11
+00:00:20,720 --> 00:00:23,770
+The engine checks each quote
+before confirming a claim.
+
+12
+00:00:24,000 --> 00:00:25,140
+But the deposit?
+
+13
+00:00:25,200 --> 00:00:27,280
+One file says 25%.
+
+14
+00:00:27,390 --> 00:00:28,920
+Another says 40%.
+
+15
+00:00:29,470 --> 00:00:32,010
+The risk radar checks nine business terms
+
+16
+00:00:32,100 --> 00:00:33,950
+and drafts the questions to ask.
+
+17
+00:00:34,010 --> 00:00:36,470
+The client agrees to 35%.
+
+18
+00:00:36,580 --> 00:00:39,420
+Record it, and the other questions stay open.
+
+19
+00:00:39,970 --> 00:00:41,070
+Export the brief,
+
+20
+00:00:41,140 --> 00:00:43,650
+or build tasks from confirmed work.
+
+21
+00:00:44,100 --> 00:00:45,390
+Spot scope creep
+
+22
+00:00:45,490 --> 00:00:48,260
+by comparing each new request
+to the agreed work.
+
+23
+00:00:48,360 --> 00:00:49,360
+A new login?
+
+24
+00:00:49,470 --> 00:00:51,780
+Review the change before taking it on.
+
+25
+00:00:51,970 --> 00:00:54,230
+Five read-only MCP tools
+
+26
+00:00:54,280 --> 00:00:56,070
+connect your AI assistant.
+
+27
+00:00:56,290 --> 00:00:57,840
+You approve the changes.
+
+28
+00:00:57,980 --> 00:01:00,890
+Try all five live, right in the guide.
+
+29
+00:01:01,430 --> 00:01:03,400
+Save projects in your browser.
+
+30
+00:01:03,520 --> 00:01:06,930
+Run Clerk locally for private access
+you can revoke.
+
+31
+00:01:07,340 --> 00:01:09,000
+One verification engine
+
+32
+00:01:09,070 --> 00:01:11,460
+powers both the website and the tools.
+
+33
+00:01:11,970 --> 00:01:12,930
+BriefReady.
+
+34
+00:01:12,980 --> 00:01:15,290
+Know the scope before you quote.

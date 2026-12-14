@@ -6,7 +6,7 @@ import {
 } from "@/core/domain";
 import { evaluateCommercial } from "@/core/commercial/evaluate";
 import { reconcileEvidence } from "@/core/evidence/reconcile";
-import { evidenceRegions, type SourcePage } from "@/core/evidence/sources";
+import { assembleEvidence, evidenceRegions, type SourcePage } from "@/core/evidence/sources";
 import { buildBrief, buildChecklist } from "@/core/artifacts/brief";
 import { auditBriefInvention } from "@/core/artifacts/invention-audit";
 import { buildQuestions } from "@/core/artifacts/questions";
@@ -47,10 +47,13 @@ export function analyzeRequest(
   rawRequest: string,
   options: AnalyzeOptions = {},
 ): AnalysisResult {
-  const pages = options.sourcePages?.length ? options.sourcePages : undefined;
-  const request = pages
+  const request = options.sourcePages?.length
     ? rawRequest
     : analyzeInputSchema.parse({ request: rawRequest }).request;
+  const regions = options.sourcePages?.length
+    ? options.sourcePages
+    : assembleEvidence(request).pages;
+  const pages = regions.length ? regions : undefined;
   const azureCandidates: CandidateRequirement[] = (
     options.azureProposal?.candidates ?? []
   ).map((c) => ({

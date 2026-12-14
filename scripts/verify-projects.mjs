@@ -183,7 +183,7 @@ async function exercise(browser, mobile) {
     await page
       .getByRole("link", { name: "Connection guide" })
       .getAttribute("href"),
-    "https://briefready-mcp.mintlify.site/connect",
+    "/docs/mcp#connect",
   );
   await btn(page, "Allow read access").click();
   const settings = await page

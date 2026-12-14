@@ -80,7 +80,7 @@ export function verifiedDraft(draft: DraftV2): DraftV2 | null {
     };
   }
   const corpus = evidenceCorpus(result);
-  if (!result.source_pages && corpus.length > MAX_REQUEST_CHARS) return null;
+  if (!sources.length && corpus.length > MAX_REQUEST_CHARS) return null;
   const replay = analyzeRequest(corpus, { sourcePages: result.source_pages });
   const corroborated = new Set(
     replay.requirements

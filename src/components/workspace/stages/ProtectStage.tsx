@@ -21,7 +21,7 @@ export function ProtectStage() {
   const baseLen = protectBaseline.trim().length;
   const revLen = protectRevision.trim().length;
   const usingFiles = Boolean(
-    result?.source_pages && protectBaseline.trim() === result.original_request,
+    result?.source_pages?.some(p => p.kind !== "text" && p.kind !== "reply") && protectBaseline.trim() === result.original_request,
   );
   const canCompare =
     (usingFiles ||
@@ -223,7 +223,7 @@ export function ProtectStage() {
         </div>
       )}
 
-      {protectCompare && !protectCompare.revised.source_pages && !protectCompare.revised.reply_evidence && (
+      {protectCompare && !protectCompare.revised.source_pages?.some(p => p.kind !== "text") && !protectCompare.revised.reply_evidence && (
         <button
           type="button"
           className="min-h-11 self-start border border-line px-4 text-sm"

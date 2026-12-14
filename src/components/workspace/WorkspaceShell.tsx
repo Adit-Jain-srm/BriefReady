@@ -28,12 +28,13 @@ import { ResolveStage } from "./stages/ResolveStage";
 import { BriefStage } from "./stages/BriefStage";
 
 type ShellProps = {
+  demo?: boolean;
   projectKind?: ProjectApi["kind"];
   projectDraft?: DraftV2;
   controls?: ReactNode;
 };
 
-function WorkspaceInner({ projectKind, projectDraft, controls }: ShellProps) {
+function WorkspaceInner({ demo, projectKind, projectDraft, controls }: ShellProps) {
   const searchParams = useSearchParams();
   const { state, dispatch, clearAll } = useWorkspace();
   const stageParam = searchParams.get("stage");
@@ -125,7 +126,7 @@ function WorkspaceInner({ projectKind, projectDraft, controls }: ShellProps) {
                 ? "Browser project"
                 : projectKind === "private"
                   ? "Private project"
-                  : "Project workspace"}
+                  : demo ? "Demo workspace" : "Project workspace"}
             </h1>
           </div>
           <div className="workspace-actions flex items-center gap-1 whitespace-nowrap sm:gap-3">
@@ -215,7 +216,7 @@ function WorkspaceInner({ projectKind, projectDraft, controls }: ShellProps) {
               ? "Private project · Save changes to keep edits"
               : projectKind === "browser"
                 ? "Browser project · Save changes to keep edits"
-                : "Guest draft · Saved in this browser"}
+                : demo ? "Demo · Refresh to restart" : "Guest draft · Saved in this browser"}
           </span>
         </div>
       </footer>

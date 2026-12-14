@@ -1,4 +1,4 @@
-import { assembleEvidence, type EvidenceFile } from "@/core/evidence/sources";
+import { assembleEvidence, pastePage, type EvidenceFile } from "@/core/evidence/sources";
 import type { DraftV2 } from "./storage";
 
 export type ProjectSummary = {
@@ -37,6 +37,11 @@ export function isAnalysisStale({
 }): boolean {
   if (!result) return false;
   const { text, pages } = assembleEvidence(request, sources);
+  // Pre-reconciliation guest drafts did not have a virtual text page.
+  // Keep edits available when their original request still matches.
+  if (!sources.length && !result.source_pages) return text !== result.original_request;
+  if (!sources.length && !pages.length && text && result.reply_evidence)
+    pages.push(pastePage(text));
   const saved = result.source_pages?.filter((p) => p.kind !== "reply") ?? [];
   return (
     text !== result.original_request ||

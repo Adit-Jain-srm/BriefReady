@@ -1,3 +1,4 @@
+import { budgetRe } from "@/core/evidence/sources";
 /**
  * Deterministic candidate extraction (path B).
  * Produces candidates; verification engine still decides final status.
@@ -163,8 +164,6 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
   }
 
   // Budget
-  const budgetRe =
-    /(?:[$₹€£]|\b(?:USD|INR|EUR|GBP))\s?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s*k\b)?|\b\d[\d,]*\s*(?:USD|INR|EUR|GBP|dollars|rupees)\b/i;
   const budgetMatch = [
     ...source.matchAll(new RegExp(budgetRe.source, "gi")),
   ].find(

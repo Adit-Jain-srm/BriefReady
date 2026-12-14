@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="169" height="26" viewBox="0 0 169 26" role="img" aria-label="MCP 5 read-only tools">
+  <rect width="169" height="26" rx="5" fill="#122f24"/>
+  <path d="M45 0h119q5 0 5 5v16q0 5-5 5h-119z" fill="#c4f76a"/>
+  <g font-family="Verdana,Arial,sans-serif" font-size="12" text-anchor="middle">
+    <text x="22.5" y="17" fill="#fff">MCP</text>
+    <text x="107.0" y="17" fill="#122f24">5 read-only tools</text>
+  </g>
+</svg>

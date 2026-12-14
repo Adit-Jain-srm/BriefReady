@@ -54,7 +54,7 @@ export function buildBrief(
 ): BriefSection[] {
   const blocked = openConflictCategories(conflicts);
 
-  return SECTION_DEFS.map((def) => {
+  const sections: BriefSection[] = SECTION_DEFS.map((def) => {
     const sectionBlocked = def.categories.some((c) => blocked.has(c));
 
     const confirmed = requirements.filter(
@@ -110,6 +110,18 @@ export function buildBrief(
       related_requirement_ids: [...confirmed, ...excluded].map((r) => r.id),
     };
   });
+  const later = requirements.filter((r) => r.intent === "deferred" && r.status === "unclear");
+  if (later.length) {
+    sections.push({
+      id: "later",
+      heading: "Later / Phase 2",
+      status: "to_be_confirmed",
+      body: ["Outside current delivery. Confirm timing before adding to scope.",
+        ...later.map((r) => "- " + r.title)].join("\n"),
+      related_requirement_ids: later.map((r) => r.id),
+    });
+  }
+  return sections;
 }
 
 const CHECKLIST_CONFIRMED_CATEGORIES = new Set([

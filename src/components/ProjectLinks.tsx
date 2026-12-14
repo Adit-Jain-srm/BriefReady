@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { ArrowUpRight } from "@phosphor-icons/react";
 
-const guide = "https://briefready-mcp.mintlify.site/";
+const guide = "/docs/mcp";
 
 export function McpGuide({ connect = false }: { connect?: boolean }) {
   return (
     <a
       className="project-link"
-      href={connect ? guide + "connect" : guide}
+      href={connect ? guide + "#connect" : guide}
       target="_blank"
       rel="noopener noreferrer"
     >

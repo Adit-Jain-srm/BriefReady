@@ -95,6 +95,23 @@ export function CommercialRadar({
           />
         )}
       </header>
+      <details className="border-b border-line px-4 py-2 text-sm">
+        <summary className="cursor-pointer font-semibold text-brand">
+          Agreement summary · {report.urgent ? "Resolve priority terms before quoting" : report.open ? "Review outstanding terms" : "All terms stated"}
+        </summary>
+        <dl className="mt-2 grid gap-2 pb-2 sm:grid-cols-3">
+          {[
+            { label: "Priority 1", terms: report.items.filter(t => t.question && t.priority === 1) },
+            { label: "Still open", terms: report.items.filter(t => t.question && t.priority !== 1) },
+            { label: "Stated", terms: report.items.filter(t => !t.question) },
+          ].map(({ label, terms }) => (
+            <div key={label}>
+              <dt className="font-semibold">{label} · {terms.length}</dt>
+              <dd className="text-muted">{terms.map(t => t.title).join(", ") || "None"}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <div className="radar-layout">
         <div className="radar-list" role="group" aria-label="Commercial terms">
           {report.items.map((item) => (

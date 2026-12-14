@@ -10,7 +10,7 @@ import {
   buildConflictLedger,
   normalizeBudgetAmount,
 } from "@/core/conflicts/ledger";
-import { evidenceRegions, joinWrappedLines, type SourcePage } from "./sources";
+import { evidenceRegions, hasMultiplePrices, joinWrappedLines, type SourcePage } from "./sources";
 
 function identity(r: Requirement) {
   const family = conflictFamily(r.claim_key);
@@ -142,7 +142,14 @@ export function reconcileEvidence(
   const stats = { demoted_to_unclear: 0, dropped_unverified: 0 };
   const pending = new Set(proposals);
   for (const page of evidenceRegions(pages)) {
-    const body = joinWrappedLines(text.slice(page.start, page.end));
+    const original = joinWrappedLines(text.slice(page.start, page.end));
+    // Split price revisions on punctuation without moving any source offsets.
+    // Thousands separators and unrelated lists must survive untouched.
+    const body = hasMultiplePrices(original)
+      ? original
+          .replace(/,(?=\s+(?:(?:but\s+)?(?:now|revised|updated|instead|budget|new price)\b|[$€£₹]))/gi, ";")
+          .replace(/\s(?=(?:and|or|but)\s+(?:(?:now|revised|updated|instead|budget|new price)\b|[$€£₹]|(?:USD|INR|GBP|EUR)\s*\d))/gi, ";")
+      : original;
     for (const part of body.matchAll(/(?:[^\n;.!?]|\.(?=\S))+[.!?;]?/g)) {
       const clause = part[0];
       const offset = page.start + part.index;

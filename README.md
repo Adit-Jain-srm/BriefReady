@@ -1,18 +1,53 @@
-# BriefReady
+<p align="center">
+  <a href="https://briefready-tan.vercel.app/demo"><img src="docs/demo/banner.jpg" width="100%" alt="BriefReady. Know the scope before you quote."></a>
+</p>
 
-BriefReady turns client messages, proposals and screenshots into an editable project brief. Freelancers and small teams can trace each requirement to its source, resolve conflicting terms before quoting and compare later requests with the agreed scope.
+<h1 align="center">BriefReady</h1>
 
-**[Open BriefReady](https://briefready-tan.vercel.app)** · [Browser projects](https://briefready-tan.vercel.app/projects) · [Download sample files](docs/demo/briefready-sources.zip) · [MCP documentation](https://briefready-mcp.mintlify.site/)
+<p align="center">
+  <strong>Turn scattered client instructions into a brief you can defend.</strong>
+</p>
 
-**[Final product report (PDF)](docs/BriefReady_aditjain2005_Final_Product.pdf)** · [Features, architecture, testing and roadmap](docs/FINAL_SUBMISSION.md) · [Judge walkthrough](docs/JUDGE_WALKTHROUGH.md)
+<p align="center">
+  <a href="#run-locally"><img src="docs/demo/runtime.svg" alt="Node.js 24"></a>
+  <a href="#architecture-and-repository-map"><img src="docs/demo/framework.svg" alt="Next.js 16.5"></a>
+  <a href="#verify-the-build"><img src="docs/demo/checks.svg" alt="327 tests passed"></a>
+  <a href="https://briefready-tan.vercel.app/docs/mcp"><img src="docs/demo/tools.svg" alt="5 read-only MCP tools"></a>
+</p>
 
-[Workflow](#from-request-to-handoff) · [Inputs and privacy](#inputs-and-privacy) · [Run locally](#run-locally) · [Connect an assistant](#connect-an-assistant) · [Repository map](#architecture-and-repository-map) · [Verification](#verify-the-build)
+<p align="center">
+  <a href="https://briefready-tan.vercel.app"><b>Open BriefReady</b></a> ·
+  <a href="https://briefready-tan.vercel.app/demo"><b>Try the four-file demo</b></a> ·
+  <a href="https://briefready-tan.vercel.app/pitch"><b>Watch the pitch · 1:16</b></a> ·
+  <a href="docs/BriefReady_aditjain2005_Final_Product.pdf"><b>Final product PDF</b></a>
+</p>
+
+## About
+
+A proposal says $5,000. A screenshot raises the budget to $7,500. Two documents disagree on the deposit. A freelancer needs to know **what changed, what still needs a decision and where the client said it**.
+
+BriefReady reconciles messages and files, links requirements to exact excerpts and drafts questions about unresolved terms. Once the client replies, export an editable brief, build tasks from confirmed work and compare the next request with the agreed scope.
+
+[Workflow](#from-request-to-handoff) · [Inputs and privacy](#inputs-and-privacy) · [Run locally](#run-locally) · [MCP tools](#connect-an-assistant) · [Data flow](#architecture-and-repository-map) · [Verification](#verify-the-build) · [Roadmap](docs/FINAL_SUBMISSION.md#roadmap)
+
+<p align="center">
+  <a href="https://briefready-tan.vercel.app/pitch"><img src="docs/BriefReady_Pitch.jpg" width="640" alt="Play the 76-second walkthrough of the budget revision, risk radar, scope comparison and MCP tools"></a>
+</p>
+<p align="center">
+  <a href="https://briefready-tan.vercel.app/film/briefready.mp4">Play MP4</a> ·
+  <a href="docs/BriefReady_Pitch.mp4">Video in repository</a> ·
+  <a href="docs/BriefReady_Pitch.srt">English captions</a> ·
+  <a href="docs/JUDGE_WALKTHROUGH.md">Written walkthrough</a> ·
+  <a href="docs/FINAL_SUBMISSION.md">Round 3 delivery</a>
+</p>
 
 ## Review a sample project
 
-A client sends a proposal, a scope document, a screenshot and a scanned PDF. The screenshot explicitly raises the budget. The two documents disagree on the deposit. Which figures belong in the quote?
+[Start the four-file demo](https://briefready-tan.vercel.app/demo). It reads real files in the browser. Select **Check budget**, **Trace contact form** and **Review risks** to inspect the evidence. Refresh to restart the demo. Your own draft stays separate.
 
-1. Extract the [sample archive](docs/demo/briefready-sources.zip). Open a fresh [workspace](https://briefready-tan.vercel.app/app) in a private browser window.
+To repeat the same experiment with persistent changes, use the [sample archive](docs/demo/briefready-sources.zip).
+
+1. Extract the ZIP. Open a fresh [workspace](https://briefready-tan.vercel.app/app) in a private browser window.
 2. Choose **Add files** and add `proposal.pdf`, `scope.docx`, `chat.png` and `scan.pdf` in that order. Leave **Revision of earlier sources** unchecked.
 3. Select **Analyse request**. Inspect the **Requirement ledger** and **Commercial risk radar**.
 
@@ -48,6 +83,8 @@ To simulate a client reply, select **Deposit → Answer in Resolve**, enter `35%
 | Revision limits and maintenance | How many feedback rounds are included and who handles work after launch? |
 | Intellectual property and licensing | Who owns the deliverables and who obtains rights to third-party assets? |
 | Cancellation and handover | What is owed if work stops and who transfers files, credentials and access? |
+
+**Later work.** In a request like “Build a website with a contact form now and a dashboard in phase 2”, the dashboard appears under later work. It stays out of launch tasks until confirmed. An explicit price revision preserves both amounts. Two prices without a clear replacement instruction stay open.
 
 **Review before sending.** A confirmed requirement has passed automated evidence checks. A matching fingerprint verifies that confirmed scope is unchanged since the snapshot. Check dates, exclusions, fees and supporting excerpts against the originals, then obtain client approval separately.
 
@@ -86,7 +123,7 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). The development and build scripts prepare the PDF and OCR workers. The first build needs network access to fetch fonts.
+Open [localhost:3000](http://localhost:3000). The development and build scripts prepare the PDF and OCR workers, sample archive and captioned video. The first build needs network access to fetch fonts.
 
 ### Configure analysis
 
@@ -110,7 +147,12 @@ Copying a guest draft to a private project sends its extracted text, replies and
 
 ## Connect an assistant
 
-BriefReady exposes five read-only tools through the **Model Context Protocol (MCP)**. For text requests, the server runs the rules engine locally over standard input and output. It works independently of Next.js, Clerk and model credentials.
+[Run all five tools in the public guide](https://briefready-tan.vercel.app/docs/mcp). Both Model Context Protocol (MCP) transports use the same rules and evidence checks.
+
+| Connection | Setup | Data available |
+| --- | --- | --- |
+| Streamable HTTP | Enter `https://briefready-tan.vercel.app/api/mcp` in an MCP client. No key required. | Only the text you submit. Remove sensitive details first. |
+| Local stdio | Run the command below from the checkout. | Text stays local. An optional, revocable grant can read one saved private project. |
 
 From the repository root, run `npm run verify:mcp` to exercise all five tools. Configure a stdio client to launch `node --import tsx src/mcp/stdio.ts` with the repository root as its working directory. The [client setup guide](developer/index.mdx) includes a complete configuration.
 
@@ -130,7 +172,7 @@ Call `briefready_get_gaps` with the following arguments to reproduce a deposit c
 }
 ```
 
-For a saved private analysis, choose **MCP → Allow read access**. Put `BRIEFREADY_ORIGIN` and `BRIEFREADY_PROJECT_TOKEN` in the client’s private environment. Use `{"project": true}` in place of `request`. For comparisons, supply `revised` alongside either `baseline` or `project: true`.
+For a saved private analysis **over local stdio**, choose **MCP → Allow read access**. Put `BRIEFREADY_ORIGIN` and `BRIEFREADY_PROJECT_TOKEN` in the client’s private environment. Use `{"project": true}` in place of `request`. For comparisons, supply `revised` alongside either `baseline` or `project: true`.
 
 A token grants access to one saved project for up to one hour. Saving or deleting the project, replacing the token or revoking access ends future reads. A client can retain data already received. See [project access](developer/connect.mdx) and the [tool reference](developer/tools.mdx).
 
@@ -138,13 +180,34 @@ A token grants access to one saved project for up to one hour. Saving or deletin
 
 The Next.js application and MCP server share the same TypeScript analysis engine. The web workspace adds browser file extraction, streaming progress, project storage and document exports.
 
+```mermaid
+flowchart TD
+    Files["PDF · DOCX · images"] --> Browser["Browser extraction and English OCR"]
+    Browser -->|Text, file names and pages| API["Next.js analysis API"]
+    Paste["Pasted request"] --> API
+    API --> Rules["TypeScript rules"]
+    API -.->|Optional masked text| Model["Model proposals"]
+    Model -.-> Verify["Check quotes, offsets and intent"]
+    MCP["MCP over HTTP or stdio"] -->|Text| Rules
+    Rules --> Verify
+    Verify --> Ledger["Reconcile evidence and preserve revisions"]
+    Ledger --> Radar["Nine commercial checks and questions"]
+    Radar -->|Client replies| Verify
+    Ledger --> Brief["Reviewed brief, exports and confirmed tasks"]
+    Ledger --> Compare["Scope fingerprint and comparison"]
+    Compare -->|Reviewer approval| Save["Browser projects or local Clerk and SQLite"]
+    Save -.->|Private grant, stdio only| Read["Read one saved analysis"]
+```
+
+The key design choice is where a suggestion becomes a requirement. A model can propose a claim. The engine checks its words and context against the source before the claim can enter confirmed scope. A later comparison remains a proposal until a reviewer adopts it.
+
 | Location | Responsibility |
 | --- | --- |
 | [`src/app`](src/app) and [`src/components`](src/components) | Pages, HTTP routes, workspace stages and project controls |
 | [`src/lib/intake`](src/lib/intake) | PDF.js extraction, Word document parsing and Tesseract.js OCR |
 | [`src/core`](src/core) | Evidence reconciliation, commercial checks, clarification, scope comparison and work packs |
 | [`src/server`](src/server) | Analysis streaming, provider adapters, export validation and private project storage |
-| [`src/mcp`](src/mcp) | MCP server, stdio transport and tool responses |
+| [`src/mcp`](src/mcp) | Shared MCP server, stdio entry point and tool responses. The [HTTP endpoint](src/app/api/mcp/route.ts) accepts text only. |
 | [`tests`](tests) and [`scripts`](scripts) | Automated tests, evaluation cases, worker preparation and browser checks |
 
 See the [architecture and HTTP interface](docs/ARCHITECTURE_HYBRID.md) for data flow and access checks, or the [source and test map](docs/CONTEXT.md) to locate a feature and its tests.
@@ -164,11 +227,22 @@ After building, run the browser checks one at a time. They use port `4193` and r
 
 | Command | Coverage |
 | --- | --- |
+| `npm run verify:demo` | Video playback and captions, sample extraction, matching excerpts, deposit resolution, revision comparison, draft isolation and the live tool panel |
 | `npm run verify:navigation` | Desktop and mobile navigation, browser storage and stale project edits |
 | `npm run verify:intake` | File extraction, OCR, citations, replies, comparisons and exports |
 | `npm run verify:commercial` | Risk questions, recorded answers, persistence and exported terms |
 | `npm run verify:reliability` | Invalid requests and files, retry after rejection, repeated actions, reopened decisions and reloads |
 | `npm run verify:projects` | Private project ownership, scope approval and MCP access. Configure Clerk development keys before building. This check creates and removes two test accounts. |
+
+The 14 December 2026 run passed **327 tests in 47 files**, including the 11 evaluation checks. The badges record that run. [Inspect the verification record](docs/PROGRESS.md) for the fixtures, browser checks and known limits.
+
+To check the public deployment with synthetic data, run these commands from a checkout with dependencies installed.
+
+```sh
+npm run verify:demo -- --public
+npm run verify:navigation -- --public
+npm run verify:mcp -- --http https://briefready-tan.vercel.app
+```
 
 ## Further reading
 
@@ -176,4 +250,6 @@ After building, run the browser checks one at a time. They use port `4193` and r
 - [Verification record](docs/PROGRESS.md) and [earlier implementation brief (PDF)](docs/BriefReady_aditjain2005_Implementation.pdf)
 - [Design system](DESIGN.md), [interaction design](docs/MOTION_THESIS.md) and [research notes](docs/RESEARCH_SYNTHESIS.md)
 
-Built by Adit Jain for CodeCrafters India 2026 with AI assistance in design and implementation.
+**Topics** · `project-scoping` · `freelancing` · `requirements-engineering` · `document-processing` · `ocr` · `mcp-server` · `typescript` · `nextjs`
+
+Built by Adit Jain for CodeCrafters India 2026.

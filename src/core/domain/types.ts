@@ -35,6 +35,7 @@ export type RequirementIntent =
   | "exclusion"
   | "preference"
   | "current_state"
+  | "deferred"
   | "other";
 
 export interface SourceSpan {

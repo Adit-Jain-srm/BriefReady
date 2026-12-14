@@ -1,5 +1,7 @@
 import { CircleNotch, WarningCircle } from "@phosphor-icons/react";
 import { SourceIntake } from "@/components/SourceIntake";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { assembleEvidence, MAX_EVIDENCE_CHARS } from "@/core/evidence/sources";
 import { MAX_REQUEST_CHARS, MIN_REQUEST_CHARS } from "@/core/domain/schemas";
 import { SAMPLE_DETAILED, SAMPLE_REQUEST } from "@/lib/samples";
@@ -8,6 +10,7 @@ import { useWorkspace } from "./WorkspaceStore";
 import { isAnalysisStale } from "./workspace-state";
 
 export function RequestEditor() {
+  const pathname = usePathname();
   const { state, dispatch, analyse } = useWorkspace();
   const { request, loading, streamStage } = state;
   const { sources, importing } = state;
@@ -53,6 +56,11 @@ export function RequestEditor() {
         </div>
       </div>
 
+      {pathname === "/app" && (
+        <Link href="/demo" className="w-fit text-sm font-semibold text-brand underline underline-offset-4">
+          Try the complete demo in a separate workspace
+        </Link>
+      )}
       <textarea
         value={request}
         disabled={!state.hydrated}

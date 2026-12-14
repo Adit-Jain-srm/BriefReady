@@ -78,6 +78,7 @@ export const requirementSchema = z.object({
       "exclusion",
       "preference",
       "current_state",
+      "deferred",
       "other",
     ])
     .optional(),

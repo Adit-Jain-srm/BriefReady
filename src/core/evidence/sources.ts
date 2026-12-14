@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const budgetRe =
+    /(?:[$₹€£]|\b(?:USD|INR|EUR|GBP))\s?\d(?:[\d,]*\d)?(?:\.\d+)?(?:\s*k\b)?|\b\d[\d,]*\s*(?:USD|INR|EUR|GBP|dollars|rupees)\b/i;
+
 export const MAX_FILES = 8;
 export const MAX_FILE_BYTES = 12 * 1024 * 1024;
 export const MAX_PAGES = 60;
@@ -97,20 +100,31 @@ export const sourcePageSchema = location.extend({
 });
 export type SourcePage = z.infer<typeof sourcePageSchema>;
 
+export function pastePage(text: string): SourcePage {
+  return {
+    source_id: "paste",
+    name: "Pasted request",
+    kind: "text",
+    page: 1,
+    start: 0,
+    end: text.length,
+  };
+}
+
+export function hasMultiplePrices(text: string) {
+  const hits = text.matchAll(new RegExp(budgetRe.source, "gi"));
+  return !hits.next().done && !hits.next().done;
+}
+
 // Delimiters and filenames must never become evidence. Coordinates use JS UTF-16
 // indices, matching the existing verifier and the browser's text selection.
 export function assembleEvidence(request: string, files: EvidenceFile[] = []) {
   const pages: SourcePage[] = [];
   let text = request.trim();
-  if (text && files.length)
-    pages.push({
-      source_id: "paste",
-      name: "Pasted request",
-      kind: "text",
-      page: 1,
-      start: 0,
-      end: text.length,
-    });
+  // A pasted conversation can contain several competing quotes. Give it
+  // page coordinates so the same reconciler can retain superseded amounts.
+  if (text && (files.length || hasMultiplePrices(text)))
+    pages.push(pastePage(text));
   for (const { id, name, kind, revision, pages: extracted } of files) {
     for (const { text: content, ...location } of extracted) {
       if (text) text += "\n\n";

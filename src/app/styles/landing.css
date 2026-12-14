@@ -229,6 +229,20 @@
     background-color 0.16s,
     transform 0.18s var(--ease-out);
 }
+.demo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin: 8px 0 0 1.25rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.demo-link:hover { color: #c5fa67; }
+@media (max-width: 650px) {
+  .demo-link { margin-left: 0; display: flex; width: fit-content; }
+}
 .request-intro .start-request {
   margin-top: 2rem;
 }

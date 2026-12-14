@@ -7,7 +7,7 @@ const live = process.argv.includes("--public");
 const host = live
   ? "https://briefready-tan.vercel.app"
   : "http://localhost:4193";
-const docs = "https://briefready-mcp.mintlify.site/";
+const docs = "/docs/mcp";
 const button = (page, name) => page.getByRole("button", { name, exact: true });
 const link = (page, name) => page.getByRole("link", { name, exact: true });
 
@@ -31,7 +31,7 @@ async function check(browser, mobile) {
   page.on("pageerror", (e) => problems.push(e.name));
   context.on("request", (r) => {
     const { hostname, pathname } = new URL(r.url());
-    if (/clerk/i.test(hostname) || /^\/api\/(projects|mcp)\b/.test(pathname))
+    if (/clerk/i.test(hostname) || /^\/api\/(projects|mcp\/context)\b/.test(pathname))
       problems.push("Unexpected private request: " + pathname);
   });
   page.setDefaultTimeout(live ? 90000 : 14000);
@@ -100,7 +100,7 @@ async function check(browser, mobile) {
     await page.goto(host);
     await checkProjects();
     await shot("home");
-    if (live && !mobile) {
+    if (!mobile) {
       const [guide] = await Promise.all([
         page.waitForEvent("popup"),
         link(page, "MCP docs").click(),
@@ -109,6 +109,8 @@ async function check(browser, mobile) {
         .getByRole("heading", { name: "Run the MCP server", exact: true })
         .first()
         .waitFor();
+      await button(guide, "Run all 5 tools").click();
+      await guide.getByText("5 of 5 returned").waitFor();
       await guide.close();
     }
     await link(page, "Projects").click();
