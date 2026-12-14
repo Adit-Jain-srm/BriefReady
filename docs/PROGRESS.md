@@ -1,27 +1,104 @@
-# Implementation and verification record
+# BriefReady · Round 3 release and verification
 
-**Final release** · 14 December 2026 · [Live app](https://briefready-tan.vercel.app)
+**CodeCrafters India 2026** · Adit Jain · 14 December 2026
 
-## What changed
+[Live product](https://briefready-tan.vercel.app) · [76-second pitch](https://briefready-tan.vercel.app/pitch) · [Final report (PDF)](BriefReady_aditjain2005_Final_Product.pdf) · [Technical architecture](ARCHITECTURE_HYBRID.md#where-data-travels)
 
-| Milestone | Scope |
+## What changed after Round 2
+
+Round 2 turned a pasted request into a brief. BriefReady now checks a proposal against a Word document, a screenshot and a scan. In the sample project, **the client revised the budget but left the deposit in dispute**. The freelancer can trace both decisions back to the original wording.
+
+| Round 2 commitment | Delivered | Where to verify |
+| --- | --- | --- |
+| Multi-source evidence | Combine pasted text with PDFs, DOCX files and images. Trace a requirement to its source, compare matching excerpts and see which wording a revision replaced. | [Open the demo](https://briefready-tan.vercel.app/demo) and choose **Check budget** and **Trace contact form**. |
+| Commercial safeguards | Review nine business terms separately from project readiness. Each open term has a priority, a potential impact and a question for the client. | In the demo, choose **Review risks**, then **Deposit**. Both clauses have page references. |
+| MCP and connected workspaces | Five read-only Model Context Protocol tools and named browser projects are live. Private projects with Clerk and SQLite, including revocable access to a saved version, run on a configured local server. | [Run all five tools](https://briefready-tan.vercel.app/docs/mcp) · [Open browser projects](https://briefready-tan.vercel.app/projects) · [Verify private access locally](#private-projects) |
+
+## Verify the release without signing in
+
+Open the [guided demo](https://briefready-tan.vercel.app/demo) in a fresh browser window. It reads the four sample files on the device. Refreshing restarts the demo and leaves your regular workspace untouched.
+
+1. **Check the budget.** The chat revises the budget to `$7,500`. The original `$5,000` is marked **Superseded** and still links to page 2 of the proposal. The contact form appears once in the requirement list with three matching excerpts.
+2. **Resolve one disagreement.** In **Review risks**, select **Deposit**. The proposal asks for 25% up front and the Word document asks for 40%. Choose **Answer in Resolve**, enter `35%` and select **Apply answers**. The deposit changes to **Stated**. The dashboard and deadline still need decisions.
+3. **Check a scope change.** In **Protect**, choose **Add a sample revision**, then **Compare scope**. The comparison flags a new login request. Dismissing the comparison preserves the current scope.
+4. **Check the integration.** In the [MCP guide](https://briefready-tan.vercel.app/docs/mcp), select **Run all 5 tools**. Expect **5 of 5 returned**. Expand a response to inspect the evidence, gaps, questions, comparison or work pack.
+
+To test persistence, extract the [sample ZIP](demo/briefready-sources.zip) and use the [regular workspace](https://briefready-tan.vercel.app/app). The [walkthrough](JUDGE_WALKTHROUGH.md) covers replies, saving a named project, reloading, checking the scope fingerprint and exporting the brief.
+
+[Test results](#verification-results) · [Fixes](#what-testing-caught) · [Browser checks](#browser-checks) · [Known limits](#known-limits) · [Reproduction steps](#reproduce-the-checks)
+
+## Verification results
+
+We tested a clean checkout of [`2421e96`](https://github.com/Adit-Jain-srm/BriefReady/commit/2421e9614bb31dcf7a3769662ea9cb57fce207fd) and repeated the demo and project navigation on the public site. The [changes since the application build](https://github.com/Adit-Jain-srm/BriefReady/compare/7ed098c06a9b92a983dd84640619e09d9ebe7c3d...2421e9614bb31dcf7a3769662ea9cb57fce207fd) cover the report and architecture guide.
+
+| Check | Observed result |
 | --- | --- |
-| [Round 1 plan](BriefReady_aditjain2005_round1.pdf) | A pasted request, rules-based checks, an editable brief and a comparison step. The [original Word document](BriefReady_aditjain2005.docx) is historical. |
-| [December 6 build](https://github.com/Adit-Jain-srm/BriefReady/commit/d6c20fe1cead525911465ba8b1e94aee911a2805) | Four workspace stages, provider proposals, scope verification, replies, planning, comparison and exports. |
-| [December 8 presentation](https://github.com/Adit-Jain-srm/BriefReady/commit/b363a9ca965455878b5ea66445cb2cf2b52bf9cd) | Landing presentation and selection contrast changes. |
-| [December 12 build](https://github.com/Adit-Jain-srm/BriefReady/commit/1f6c16d31c8e93fe192d1e2326ed952227635c35) | Streaming analysis, source inspection and workspace interaction updates. |
-| [December 13 build](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) | Document and image intake, source reconciliation, commercial safeguards and browser verification. |
-| Connected workspaces | Five read-only MCP tools, private projects with Clerk and libSQL, explicit save confirmation and revocable access to one saved version. |
+| [Unit and integration tests](../tests) | **346 tests passed across 47 files** with Vitest. |
+| [Labelled evaluation](../tests/evals/harness.test.ts) | Nine fixtures and two checks of the evaluation harness passed separately. These 11 checks are included in the 346. |
+| Clean build | A clean `npm ci`, strict lint, TypeScript checks and the Next.js production build passed on Node.js 24.3.0 with npm 11.3.0. |
+| [Public demo](../scripts/verify-demo.mjs) | The pitch played with 34 English caption cues. The demo processed four files, resolved the deposit and flagged the new login request without changing the guest draft. |
+| [Public project library](../scripts/verify-navigation.mjs) | Saved projects reopened in the same browser profile. An older tab could not overwrite a newer save. A separate profile could not open the project using its bookmark. |
+| [MCP integration](../scripts/verify-mcp.mjs) | The SDK client exercised all five tools over local stdio and public Streamable HTTP. It checked citations, commercial risks, revision previews, work packs and invalid inputs. |
 
-The [final report](BriefReady_aditjain2005_Final_Product.pdf) and [submission guide](FINAL_SUBMISSION.md) cover the three Round 2 commitments and the reliability fixes. The [developer guide](../developer/index.mdx) covers the MCP client. The [public library](https://briefready-tan.vercel.app/projects) uses browser storage. Clerk sign-in and project grants run on the configured local server.
+Browser checks used synthetic requests in fresh Chrome profiles at **1440 × 900** and **375 × 812**. The smaller viewport used reduced motion. We checked the resulting citations, decisions and downloaded files. Formal usability testing with freelancers remains outstanding.
+
+## What testing caught
+
+| Problem | Fix and regression check |
+| --- | --- |
+| A deposit or cancellation fee could be mistaken for the budget. | [Commercial tests](../tests/commercial/decisions.test.ts) keep fees separate from the budget and distinguish a deposit from the balance due on delivery. |
+| Price ranges and explicit revisions could look alike. | [Price and intent tests](../tests/intake/round3.test.ts) keep both endpoints of a range open, preserve superseded quotes and trace a revised amount to the client’s reply. |
+| A later-phase feature could enter launch tasks. | [Requirement tests](../tests/intake/decisions.test.ts) and the [MCP check](../scripts/verify-mcp.mjs) verify that confirmed work stays in the task list while disputed or deferred work stays out. |
+| A paste during startup could be lost. A failed request could interrupt review. | The [reliability check](../scripts/verify-reliability.mjs) verifies that the editor waits until it can capture input and that a simulated HTTP 429 leaves the request available for retry. |
+| Repeating an action could lose a decision. | Reanalysing unchanged evidence preserves applied replies. Rebuilding acceptance criteria keeps matching decisions. After reopening and rejecting a criterion, we reloaded and verified that it stayed rejected. |
+
+## Browser checks
+
+The [intake test](../scripts/verify-intake.mjs) records what changed after two client replies. The desktop and mobile layouts gave the same results in rules-only mode.
+
+| Decision | After reading the four files | After entering `35%` and `Launch by June 20.` |
+| --- | --- | --- |
+| Budget | `$7,500` confirmed, `$5,000` superseded | Unchanged |
+| Deposit | 25% and 40% in conflict | 35% stated |
+| Open commercial terms | 6 of 9 | 5 of 9 |
+| Deadline | May 12 and June 20 in conflict | June 20 confirmed |
+| Admin dashboard | Inclusion and exclusion both cited | Still open |
+
+### Additional scenarios
+
+| Scenario | Observed result |
+| --- | --- |
+| Document intake and OCR | The four files produced seven source locations. The rules-only run verified 14 excerpts. An earlier Azure-assisted run verified 17. Both reached the same decisions on the budget, deposit and dashboard. |
+| Scope review | The two replies survived reload and reanalysis. The scope fingerprint matched the confirmed requirements. Cancelling a replacement preserved all four files. Approving it cleared the previous attachments. |
+| [Commercial review](../scripts/verify-commercial.mjs) | In a separate text-only example, answering the deposit reduced open terms from five to four. A cancellation answer of `TBD` stayed open. The scope score stayed unchanged after the deposit reply. Specific answers eventually brought all nine terms to **Stated**. |
+| Exports | The checks downloaded TXT, DOCX and PDF files, parsed their contents and verified source references and commercial decisions. |
+| Invalid input and recovery | Empty and oversized requests, an empty PDF, a malformed DOCX and a ninth attachment produced validation messages. Retrying after a simulated rate limit succeeded. |
+| Navigation and saved work | Browser Back prompted before leaving unsaved edits. We copied a guest draft into a named project, edited it, reopened it and deleted it. The original draft stayed intact. |
+
+### Private projects
+
+**Local verification only.** The [public library](demo/browser-projects.png) uses IndexedDB. The [private library](demo/projects.png) uses Clerk and SQLite. The results below come from the separate [two-account check](../scripts/verify-projects.mjs) against a Clerk development instance.
+
+- The owner copied, renamed and reopened a project. A second account could neither see it in the library nor open, edit, delete or grant access to it.
+- Cancelling a scope change preserved the prior version. Approving it saved the new request. The server rejected a replacement without matching approval.
+- All five tools read the authorised version. Revoking access blocked the next read. [Storage tests](../tests/projects/projects.test.ts) also cover grant expiry, replacement and invalidation on save.
+
+## Known limits
+
+- English OCR can misread a poor scan. Low-confidence text needs review, and visual requirements conveyed only through a diagram need a written description. Word page references depend on saved page breaks.
+- Clearing site data removes saved browser projects. Projects created in a private window disappear when that session ends. Export a copy before leaving. Hosted private sign-in remains outstanding.
+- Model suggestions can vary between runs. The excerpt counts describe the sample files in those runs. Recognition accuracy on other documents remains unmeasured.
 
 ## Reproduce the checks
 
-Use Node.js 24, npm and a clean checkout. The reviewed build used Node.js 24.3.0. Provider credentials are optional. Set `BRIEFREADY_FORCE_RULES=1` in the environment when running the suite in a configured workspace.
+### Clean checkout
+
+Use Node.js 24 and npm from the [setup guide](../README.md#run-locally). These commands work without model or Clerk credentials. In a configured checkout, set `BRIEFREADY_FORCE_RULES=1` for a rules-only run.
 
 ```sh
+git clone https://github.com/Adit-Jain-srm/BriefReady.git
+cd BriefReady
 npm ci
-npm audit
 npm test
 npm run eval
 npm run lint -- --max-warnings=0
@@ -30,87 +107,42 @@ npm run verify:mcp
 npm run build
 ```
 
-| Check | Observed result at the reviewed build |
-| --- | --- |
-| [Vitest suites](../tests) | 346 tests passed across 47 files on 14 December 2026. |
-| Clean installation | The initial audit flagged three development packages. With Vitest 4.1.12, `npm ci` completed and `npm audit` reported zero vulnerabilities on 13 December 2026. The production dependency versions stayed unchanged. |
-| [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
-| Static checks and production build | Type checking, lint and the Next.js production build passed. |
-| [MCP stdio](../scripts/verify-mcp.mjs) | An SDK client discovered five tools and checked their read-only annotations, excerpts, risk, comparison, tasks and input errors. |
+### Local browser runs
 
-## Follow-up review · 14 December 2026
-
-The [price and intent suite](../tests/intake/round3.test.ts) covers 34 cases for revised and competing amounts, reply provenance, future phases, preferences, exclusions and matching MCP output. Regression checks keep deposit and cancellation options out of the project budget. They preserve the full wording of a price range and check that a later-phase item such as a calendar stays outside launch tasks even when it shares a sentence with a launch feature. The [demo check](../scripts/verify-demo.mjs) plays the captioned pitch and then runs the sample without overwriting an existing draft. It verifies the $7,500 citation, three matching contact form excerpts, competing deposits, a 35% answer, a login revision and all five HTTP tool responses.
-
-An earlier review added 13 regression cases across two suites.
-
-- [Requirement decisions](../tests/intake/decisions.test.ts) check repeated instructions to retain features, a separate removal in the same sentence and a conflicting exclusion across sources. A disputed feature stays out of the work pack.
-- [Commercial decisions](../tests/commercial/decisions.test.ts) check alternative fees, currency ranges, the difference between a contract price and a cancellation fee, and the distinction between a deposit and the balance due on delivery.
-
-The desktop and mobile retry scenario now checks both the retained features and the unresolved cancellation fee. A separate MCP client check verified the corresponding quotes, open questions, work pack and unchanged comparison.
-
-## Public protocol and demo checks
+After the build, run these commands one at a time. Each starts and stops a server on port `4193`. Install Chrome or set `CHROME_PATH` to a Chromium executable. The [browser runner](../scripts/browser-checks.mjs) uses rules-only analysis by default. Local screenshots and parsed downloads are written under `test-results/` and excluded from Git.
 
 ```sh
-npm run verify:mcp -- --http https://briefready-tan.vercel.app
-npm run verify:demo -- --public
-```
-
-The first check starts a local stdio process and then connects to the deployed MCP service. The second uses fresh desktop and mobile browser contexts. For local checks, omit `-- --public` and use `npm run verify:demo` after building.
-
-## Browser checks
-
-Run these **sequentially** after the production build. Each starts and stops a local server on port 4193. The navigation and private checks use `localhost`. Install Chrome or set `CHROME_PATH` to a Chromium executable. The default runs force rules-only analysis at 1440 × 900 and 375 × 812. The phone viewport requests reduced motion.
-
-```sh
+npm run verify:demo
 npm run verify:navigation
 npm run verify:intake
 npm run verify:commercial
 npm run verify:reliability
 ```
 
-| Scenario | Observed result |
-| --- | --- |
-| [Project navigation](../scripts/verify-navigation.mjs) | The homepage and workspace exposed both links. The previous project URL preserved its ID and stage. Copies, blank projects, edits and deletes survived navigation without changing the original guest draft. |
-| Browser storage | An older tab could not overwrite a more recent revision. A separate profile could not open the bookmarked project. Cancelling preserved a blank project and approval saved the analysed request. |
-| [File intake](../scripts/verify-intake.mjs) | Four files produced seven source locations and 14 verified excerpts. Three excerpts supported the contact form. The newer budget superseded $5,000. The conflicting dates and dashboard stayed outside the initial fingerprint. |
-| Replies and comparison | A 35% deposit and June 20 deadline persisted after reload and reanalysis. The dashboard dispute stayed open. Cancelling adoption retained the files. Confirming replacement cleared the attachments. |
-| [Commercial review](../scripts/verify-commercial.mjs) | The separate paste-only case went from five open terms to four after the deposit answer. A tentative cancellation stayed open. Specific answers brought all nine terms to Stated. |
-| [Startup, invalid input and recovery](../scripts/verify-reliability.mjs) | The initial HTML kept the editor disabled until it could track input. Empty and oversized text, empty PDF, malformed DOCX and nine attachments were rejected. A simulated HTTP 429 preserved the request for retry. Rebuilding criteria retained a confirmation. Reopening, rejecting and reloading preserved the new decision. |
-| Unsaved edits | Browser Back prompted before leaving changed projects, including a newly created project. |
-| Downloads | The checks parsed TXT, DOCX and PDF content for commercial decisions and file evidence. |
+### Public deployment
 
-See the [browser project list](demo/browser-projects.png) and [private library](demo/projects.png). Run `npm run verify:navigation -- --public` to exercise the deployed site with a fresh browser profile. This opens the first-party MCP guide and sends synthetic requests to the live analysis provider. It creates and deletes only local test projects.
-
-Screenshots, example documents and parsed results are written under `test-results/navigation/`, `test-results/intake/` and `test-results/commercial/`. These local outputs are ignored by Git. The [demo pack](demo/briefready-sources.zip) contains just the four synthetic inputs used by the intake scenario.
-
-### Private projects
-
-Configure a [Clerk development instance](../README.md#save-a-private-project) before building. After the other browser checks finish, run `npm run verify:projects`. This starts the production build on `localhost:4193`, creates two temporary Clerk test accounts, uses a separate SQLite file under `test-results/projects/` and removes the accounts on exit.
-
-- The owner copied a browser draft, edited and renamed it, then reloaded the saved brief. Anonymous access returned 401. The second account could neither find the project in its list nor open, update, delete or authorise it.
-- All five tools read the saved project without disclosing an edited private note. After revocation the same client could no longer read the work pack.
-- The owner API rejected missing or mismatched scope approval with 409 and an invented requirement with 400. The original project stayed unchanged.
-- Cancelling a scope change preserved the prior request. Approving it saved the new request. Deletion removed the project and left the original browser draft intact.
-- [Storage tests](../tests/projects/projects.test.ts) cover reopening the database, stale revisions, grant expiry, replacement and invalidation on save, evidence validation and the Vercel configuration guard.
-
-### Optional provider check
+These checks use synthetic requests. The browser tests run in fresh profiles. The MCP check exercises both the local stdio server and the deployed HTTP endpoint.
 
 ```sh
-npm run verify:intake -- --live
-npm run verify:commercial -- --live
+npm run verify:demo -- --public
+npm run verify:navigation -- --public
+npm run verify:mcp -- --http https://briefready-tan.vercel.app
 ```
 
-These commands use the local production server with the configured provider and a desktop viewport. They send synthetic text to the provider and can incur charges. They require a successful provider response. The earlier [file and commercial release](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70) also passed both workflows on the public deployment. The private project checks above use local storage and development accounts.
+### Optional checks with credentials
 
-## Production verification
+| Check | Setup and command |
+| --- | --- |
+| Local private projects | Configure [Clerk development keys](../README.md#save-a-private-project) before building. Run `npm run verify:projects` after the other browser checks. It uses a separate SQLite file and creates two temporary accounts, then removes them on exit. |
+| Model-assisted analysis | [Configure a provider](../README.md#configure-analysis) and run `npm run verify:intake -- --live`, then `npm run verify:commercial -- --live`. These desktop checks use the local build, send synthetic text to the provider and require a successful model response. Provider charges may apply. |
 
-The [four-source demo and HTTP MCP release](https://github.com/Adit-Jain-srm/BriefReady/commit/695f30c09cab6b340ccd3ad59107bf77457afa22) passed the desktop and mobile demo, browser project navigation and the SDK checks over stdio and public HTTP. The pitch played in both viewports. The 34 English caption cues matched across the MP4, SRT and browser track. The closing QR code decoded at widths of 640, 1280 and 1920 pixels.
+## Release history
 
-The earlier [application release](https://github.com/Adit-Jain-srm/BriefReady/commit/b0079a01c6263bbacb840fc0ecf84c5362d544de) was deployed to [Vercel](https://briefready-tan.vercel.app). In fresh Chrome profiles, desktop and mobile navigation passed with browser projects. The desktop check also opened the MCP guide.
+| Date | Milestone |
+| --- | --- |
+| 6 Dec | [Round 2 workspace](https://github.com/Adit-Jain-srm/BriefReady/commit/d6c20fe1cead525911465ba8b1e94aee911a2805) supported pasted requests, clarification, brief generation, comparison and exports. |
+| 12 Dec | [Streaming analysis](https://github.com/Adit-Jain-srm/BriefReady/commit/1f6c16d31c8e93fe192d1e2326ed952227635c35) added progress updates and source inspection. |
+| 13 Dec | [Document intake and commercial review](https://github.com/Adit-Jain-srm/BriefReady/commit/db062253e1f1d2514b5ad16996dde7cd34d49b70), [private workspaces and MCP](https://github.com/Adit-Jain-srm/BriefReady/commit/983b6a92c91e8f0c24990a5696863c552f645d62) and [browser projects](https://github.com/Adit-Jain-srm/BriefReady/commit/7b54c1409b0961f8c54738617b42d6c67bd3d962) shipped. |
+| 14 Dec | The [guided demo and public MCP endpoint](https://github.com/Adit-Jain-srm/BriefReady/commit/695f30c09cab6b340ccd3ad59107bf77457afa22) made the workflows reproducible without setup. The final review covered [pricing and launch scope](https://github.com/Adit-Jain-srm/BriefReady/commit/7ed098c06a9b92a983dd84640619e09d9ebe7c3d), the [submission PDF](BriefReady_aditjain2005_Final_Product.pdf) and [data flow](ARCHITECTURE_HYBRID.md#where-data-travels). |
 
-The intake and commercial scenarios ran against the public URL with synthetic inputs and Azure proposals enabled. The four-source case returned 17 verified excerpts in that run. Both modes confirmed the $7,500 revision, preserved the disputed deposit and kept the dashboard open. The exact number of proposals can vary. Reloading preserved the 35% deposit and June 20 answer. The checks parsed the TXT, DOCX and PDF downloads.
-
-## Earlier implementation brief
-
-The earlier [implementation PDF](BriefReady_aditjain2005_Implementation.pdf) has a separate build process. To regenerate that document, edit the [narrative](SUBMISSION_NARRATIVE.md) and run `node scripts/build-submission.mjs` from the repository root. Each second-level heading starts a page. The generator reads the screenshot and links from the narrative and checks for footer overflow. Inspect the output, then follow the [walkthrough](JUDGE_WALKTHROUGH.md) in a private window before sharing it.
+[Round 1 plan](BriefReady_aditjain2005_round1.pdf) · [Earlier implementation brief](BriefReady_aditjain2005_Implementation.pdf) · [Round 3 submission guide](FINAL_SUBMISSION.md) · [MCP documentation](../developer/index.mdx)
