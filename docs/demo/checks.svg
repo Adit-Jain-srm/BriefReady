@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="140" height="26" viewBox="0 0 140 26" role="img" aria-label="Tests 327 passed">
+<svg xmlns="http://www.w3.org/2000/svg" width="140" height="26" viewBox="0 0 140 26" role="img" aria-label="Tests 346 passed">
   <rect width="140" height="26" rx="5" fill="#122f24"/>
   <path d="M51 0h84q5 0 5 5v16q0 5-5 5h-84z" fill="#c4f76a"/>
   <g font-family="Verdana,Arial,sans-serif" font-size="12" text-anchor="middle">
     <text x="25.5" y="17" fill="#fff">Tests</text>
-    <text x="95.5" y="17" fill="#122f24">327 passed</text>
+    <text x="95.5" y="17" fill="#122f24">346 passed</text>
   </g>
 </svg>

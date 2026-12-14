@@ -75,13 +75,39 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       });
       assert(bad.isError, "Expected a tool error");
     }
-    if (http) assert(tools.every(t => !("project" in t.inputSchema.properties)));
-    const revision = await call("analyze", { request: "Build a website. Budget $5000. Revised budget is $7500." });
-    assert.deepEqual(revision.requirements.filter(r=>r.category==="budget").map(r=>[r.source_quote,r.status]), [
-      ["$5000","superseded"],["$7500","confirmed"],
-    ]);
+    if (http)
+      assert(tools.every((t) => !("project" in t.inputSchema.properties)));
+    const revision = await call("analyze", {
+      request: "Build a website. Budget $5000. Revised budget is $7500.",
+    });
+    assert.deepEqual(
+      revision.requirements
+        .filter((r) => r.category === "budget")
+        .map((r) => [r.source_quote, r.status]),
+      [
+        ["$5000", "superseded"],
+        ["$7500", "confirmed"],
+      ],
+    );
+    const mixed = {
+      request:
+        "Build a website. Budget $5,000 to $7,500. Deposit $500 or $750. Add a calendar in phase 2.",
+    };
+    const review = await call("analyze", mixed);
+    assert.deepEqual(
+      review.requirements
+        .filter((r) => r.category === "budget")
+        .map((r) => [r.source_quote, r.status]),
+      [["$5,000 to $7,500", "unclear"]],
+    );
+    const launch = await call("get_work_pack", mixed);
+    assert.deepEqual(
+      launch.tasks.map((t) => t.title),
+      ["Website"],
+    );
     console.log(
-      (http ? "MCP HTTP" : "MCP stdio") + " passed. Five read-only tools, verified excerpts, commercial risk, scope diff, work pack and invalid inputs.",
+      (http ? "MCP HTTP" : "MCP stdio") +
+        " passed. Five read-only tools, verified excerpts, commercial risk, scope diff, work pack and invalid inputs.",
     );
   }
   await withMcp({}, verify);
@@ -92,12 +118,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     try {
       await client.connect(new StreamableHTTPClientTransport(url));
       await verify(client, true);
-    } finally { await client.close(); }
+    } finally {
+      await client.close();
+    }
     const denied = await fetch(url, {
-      method:"POST", headers:{Origin:"https://unrelated.invalid"}, body:"{}"
+      method: "POST",
+      headers: { Origin: "https://unrelated.invalid" },
+      body: "{}",
     });
-    assert.equal(denied.status,403);
-    const huge = await fetch(url,{ method:"POST",body:"x".repeat(256 * 1024 + 1) });
-    assert.equal(huge.status,413);
+    assert.equal(denied.status, 403);
+    const huge = await fetch(url, {
+      method: "POST",
+      body: "x".repeat(256 * 1024 + 1),
+    });
+    assert.equal(huge.status, 413);
   }
 }

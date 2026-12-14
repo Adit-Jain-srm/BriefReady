@@ -60,7 +60,7 @@ Files stay in the browser. Extracted text and source metadata reach the server. 
 
 ### Test evidence
 
-The final release passed 327 tests across 47 files, including 11 evaluation checks. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
+The final release passed 346 tests across 47 files, including 11 evaluation checks. Desktop and mobile browser checks exercised the file and commercial workflows, including exported documents. These checks establish behaviour on the tested cases. No user-study or accuracy claims are made.
 
 [Watch the walkthrough](https://briefready-tan.vercel.app/pitch) and [try the same files](https://briefready-tan.vercel.app/demo) without replacing a guest draft.
 

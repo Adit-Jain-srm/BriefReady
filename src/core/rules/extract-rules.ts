@@ -1,9 +1,9 @@
-import { budgetRe } from "@/core/evidence/sources";
 /**
  * Deterministic candidate extraction (path B).
  * Produces candidates; verification engine still decides final status.
  */
 
+import { budgetRe } from "@/core/evidence/sources";
 import { DELIVERABLE_PATTERNS, FEATURE_PATTERNS } from "./lexicon";
 import type { CandidateRequirement } from "@/core/domain";
 import { isCommercialValue } from "@/core/commercial/scope";
@@ -25,6 +25,78 @@ function pushUnique(
     return;
   }
   list.push(candidate);
+}
+
+function budgetCandidate(quote: string, range = false): CandidateRequirement {
+  return {
+    title: "Budget: " + quote,
+    category: "budget",
+    proposed_status: range ? "unclear" : "confirmed",
+    source_quote: quote,
+    explanation: range
+      ? "Confirm a single price before quoting this work."
+      : "Budget figure stated in the request.",
+    missing_details: [],
+    provenance: "rules",
+    polarity: "include",
+    claim_key: "budget:" + quote,
+  };
+}
+
+const PRICE_CHANGE =
+  /\b(?:chang(?:ed|ing)|revised|updated|increased|decreased|raised|reduced|lowered|moved|went|cut|dropped|adjusted|grew)\b/i;
+
+// Keep adjacent amounts together until we know whether the list describes
+// a project price, a range, or a commercial term such as a deposit.
+function budgetCandidates(source: string): CandidateRequirement[] {
+  const amounts = [...source.matchAll(new RegExp(budgetRe.source, "gi"))];
+  for (let i = 0; i < amounts.length; i++) {
+    const first = amounts[i];
+    const start = first.index;
+    const end = start + first[0].length;
+    const next = amounts[i + 1];
+    const separator = next && source.slice(end, next.index).trim();
+    const prefix = source
+      .slice(Math.max(0, start - 100), start)
+      .split(/[.!?;\n]/)
+      .at(-1)!;
+    const between = /\bbetween\s*$/i.exec(prefix);
+    const from = /\bfrom\s*$/i.exec(prefix);
+    if (
+      next &&
+      (/^(?:to|[-–—])$/i.test(separator) ||
+        (between && /^and$/i.test(separator)))
+    ) {
+      i++;
+      const rangeEnd = next.index + next[0].length;
+      if (isCommercialValue(source, start, rangeEnd, "budget")) continue;
+      if (from && PRICE_CHANGE.test(prefix)) return [budgetCandidate(next[0])];
+      const intro = between ?? from;
+      const rangeStart = start - (intro?.[0].length ?? 0);
+      return [budgetCandidate(source.slice(rangeStart, rangeEnd), true)];
+    }
+
+    const options = [first];
+    let lastEnd = end;
+    while (i + 1 < amounts.length) {
+      const option = amounts[i + 1];
+      const join = source.slice(lastEnd, option.index).trim();
+      if (!/^(?:or|and|,|,\s*or|\/)$/i.test(join)) break;
+      const optionEnd = option.index + option[0].length;
+      // "Now $7500 and $500 deposit" states only one project price.
+      if (
+        /^(?:and|,)$/i.test(join) &&
+        isCommercialValue(source, option.index, optionEnd, "budget")
+      )
+        break;
+      options.push(option);
+      lastEnd = optionEnd;
+      i++;
+    }
+    if (isCommercialValue(source, start, lastEnd, "budget")) continue;
+    return options.map((option) => budgetCandidate(option[0]));
+  }
+  return [];
 }
 
 export function extractRuleCandidates(source: string): CandidateRequirement[] {
@@ -163,34 +235,7 @@ export function extractRuleCandidates(source: string): CandidateRequirement[] {
     }
   }
 
-  // Budget
-  const budgetMatch = [
-    ...source.matchAll(new RegExp(budgetRe.source, "gi")),
-  ].find(
-    (hit) =>
-      !isCommercialValue(
-        source,
-        hit.index,
-        hit.index + hit[0].length,
-        "budget",
-      ),
-  );
-  if (budgetMatch) {
-    const verified = verifyExactQuote(source, budgetMatch[0]);
-    if (verified.ok) {
-      pushUnique(out, {
-        title: `Budget: ${verified.span.quote}`,
-        category: "budget",
-        proposed_status: "confirmed",
-        source_quote: verified.span.quote,
-        explanation: "Budget figure stated in the request.",
-        missing_details: [],
-        provenance: "rules",
-        polarity: "include",
-        claim_key: `budget:${verified.span.quote}`,
-      });
-    }
-  }
+  for (const candidate of budgetCandidates(source)) pushUnique(out, candidate);
 
   // Pages count
   const pagesRe = /\b(\d+)\s*(?:pages?|screens?)\b/i;

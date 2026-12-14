@@ -11,7 +11,7 @@
 <p align="center">
   <a href="#run-locally"><img src="docs/demo/runtime.svg" alt="Node.js 24"></a>
   <a href="#architecture-and-repository-map"><img src="docs/demo/framework.svg" alt="Next.js 16.5"></a>
-  <a href="#verify-the-build"><img src="docs/demo/checks.svg" alt="327 tests passed"></a>
+  <a href="#verify-the-build"><img src="docs/demo/checks.svg" alt="346 tests passed"></a>
   <a href="https://briefready-tan.vercel.app/docs/mcp"><img src="docs/demo/tools.svg" alt="5 read-only MCP tools"></a>
 </p>
 
@@ -84,7 +84,7 @@ To simulate a client reply, select **Deposit → Answer in Resolve**, enter `35%
 | Intellectual property and licensing | Who owns the deliverables and who obtains rights to third-party assets? |
 | Cancellation and handover | What is owed if work stops and who transfers files, credentials and access? |
 
-**Later work.** In a request like “Build a website with a contact form now and a dashboard in phase 2”, the dashboard appears under later work. It stays out of launch tasks until confirmed. An explicit price revision preserves both amounts. Two prices without a clear replacement instruction stay open.
+**Later work.** In a request like “Build a website with a contact form now and a dashboard in phase 2”, the dashboard appears under later work. It stays out of launch tasks until confirmed. An explicit price revision preserves both amounts. Two prices without a clear replacement instruction stay open. The engine preserves a range such as `$5,000 to $7,500` as a single excerpt for clarification. A choice between two deposits stays in the commercial review.
 
 **Review before sending.** A confirmed requirement has passed automated evidence checks. A matching fingerprint verifies that confirmed scope is unchanged since the snapshot. Check dates, exclusions, fees and supporting excerpts against the originals, then obtain client approval separately.
 
@@ -234,7 +234,7 @@ After building, run the browser checks one at a time. They use port `4193` and r
 | `npm run verify:reliability` | Invalid requests and files, retry after rejection, repeated actions, reopened decisions and reloads |
 | `npm run verify:projects` | Private project ownership, scope approval and MCP access. Configure Clerk development keys before building. This check creates and removes two test accounts. |
 
-The 14 December 2026 run passed **327 tests in 47 files**, including the 11 evaluation checks. The badges record that run. [Inspect the verification record](docs/PROGRESS.md) for the fixtures, browser checks and known limits.
+The 14 December 2026 run passed **346 tests in 47 files**, including the 11 evaluation checks. The badges record that run. [Inspect the verification record](docs/PROGRESS.md) for the fixtures, browser checks and known limits.
 
 To check the public deployment with synthetic data, run these commands from a checkout with dependencies installed.
 

@@ -5,7 +5,8 @@
  */
 
 import type { CandidateRequirement } from "@/core/domain";
-import { FEATURE_PATTERNS } from "./lexicon";
+import { budgetRe } from "@/core/evidence/sources";
+import { DELIVERABLE_PATTERNS, FEATURE_PATTERNS } from "./lexicon";
 import { verifyExactQuote } from "@/core/evidence/verify-quote";
 
 const COORD_LIST =
@@ -18,7 +19,9 @@ const STOP =
 const FIELD_TOKEN =
   /^(name|email|e-mail|message|phone|address|subject|password|username|title|body|file|files|company|website)$/i;
 
-const KNOWN_FEATURE_RES = FEATURE_PATTERNS.map((f) => f.pattern);
+const KNOWN_FEATURE_RES = [...FEATURE_PATTERNS, ...DELIVERABLE_PATTERNS].map(
+  (f) => f.pattern,
+);
 
 function alreadyKnownFeature(phrase: string): boolean {
   return KNOWN_FEATURE_RES.some((re) => {
@@ -38,15 +41,18 @@ function splitCoordinatedItems(chunk: string): string[] {
   // Strip parenthetical enumerations so "(name, email, message)" never splits.
   const withoutParens = chunk.replace(/\([^)]*\)/g, " ");
   const cleaned = withoutParens
-    .replace(/\b(by|before|after|within|under|for|with a budget|asap)\b.*$/i, "")
+    .replace(
+      /\b(by|before|after|within|under|for(?!\s+launch\s+and\b)|with a budget|asap)\b.*$/i,
+      "",
+    )
     .trim();
 
   return cleaned
-    .split(/\s*(?:,|\band\b|\bor\b)\s*/i)
+    .split(/\s*(?:,(?!\d)|\band\b|\bor\b)\s*/i)
     .map((p) => p.replace(/^[\s\-–—:]+|[\s\.]+$/g, "").trim())
     .filter((p) => {
       if (p.length < 3 || p.length > 60) return false;
-      if (STOP.test(p) || FIELD_TOKEN.test(p)) return false;
+      if (budgetRe.test(p) || STOP.test(p) || FIELD_TOKEN.test(p)) return false;
       // Broken spans from bad splits: "message) that emails…"
       if (/^[)\]]/.test(p) || /\(/.test(p) || /\)/.test(p)) return false;
       return true;

@@ -10,12 +10,17 @@ import {
   buildConflictLedger,
   normalizeBudgetAmount,
 } from "@/core/conflicts/ledger";
-import { evidenceRegions, hasMultiplePrices, joinWrappedLines, type SourcePage } from "./sources";
+import {
+  evidenceRegions,
+  hasMultiplePrices,
+  joinWrappedLines,
+  type SourcePage,
+} from "./sources";
 
 function identity(r: Requirement) {
   const family = conflictFamily(r.claim_key);
   let value = r.claim_key.toLowerCase();
-  if (family === "budget")
+  if (family === "budget" && !hasMultiplePrices(r.source_quote))
     value = normalizeBudgetAmount(r.source_quote) ?? value;
   if (family === "pages") value = r.source_quote.match(/\d+/)?.[0] ?? value;
   if (family === "timeline") value = r.title.toLowerCase().replaceAll(",", "");
@@ -62,18 +67,6 @@ function isReplacement(clause: string, r: Requirement) {
 
 function candidatesFor(clause: string) {
   const candidates = extractRuleCandidates(clause);
-  // A change "from $X to $Y" asserts the destination only. The older value
-  // still has its own history when it was asserted in an earlier source.
-  const budget = candidates.find((c) => c.category === "budget");
-  const revised =
-    /\bfrom\s+(?:[$€£₹]|USD|EUR|INR|GBP)\s*[\d,.]+k?\s+to\s+((?:[$€£₹]|USD|EUR|INR|GBP)\s*\d[\d,]*(?:\.\d+)?k?)\b/i.exec(
-      clause,
-    );
-  if (budget && revised) {
-    budget.title = "Budget: " + revised[1];
-    budget.source_quote = revised[1];
-    budget.claim_key = "budget:" + revised[1];
-  }
   for (const c of candidates) {
     if (
       c.category === "acceptance" &&
@@ -143,12 +136,18 @@ export function reconcileEvidence(
   const pending = new Set(proposals);
   for (const page of evidenceRegions(pages)) {
     const original = joinWrappedLines(text.slice(page.start, page.end));
-    // Split price revisions on punctuation without moving any source offsets.
-    // Thousands separators and unrelated lists must survive untouched.
+    // Split only on a new price instruction. Keep alternatives in a single
+    // clause so "deposit $500 or $750" retains its commercial context.
     const body = hasMultiplePrices(original)
       ? original
-          .replace(/,(?=\s+(?:(?:but\s+)?(?:now|revised|updated|instead|budget|new price)\b|[$€£₹]))/gi, ";")
-          .replace(/\s(?=(?:and|or|but)\s+(?:(?:now|revised|updated|instead|budget|new price)\b|[$€£₹]|(?:USD|INR|GBP|EUR)\s*\d))/gi, ";")
+          .replace(
+            /,(?=\s+(?:but\s+)?(?:now|revised|updated|instead|budget|new price)\b)/gi,
+            ";",
+          )
+          .replace(
+            /\s(?=(?:and|but)\s+(?:now|revised|updated|instead|budget|new price)\b)/gi,
+            ";",
+          )
       : original;
     for (const part of body.matchAll(/(?:[^\n;.!?]|\.(?=\S))+[.!?;]?/g)) {
       const clause = part[0];

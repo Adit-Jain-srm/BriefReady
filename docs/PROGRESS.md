@@ -32,7 +32,7 @@ npm run build
 
 | Check | Observed result at the reviewed build |
 | --- | --- |
-| [Vitest suites](../tests) | 327 tests passed across 47 files on 14 December 2026. |
+| [Vitest suites](../tests) | 346 tests passed across 47 files on 14 December 2026. |
 | Clean installation | The initial audit flagged three development packages. With Vitest 4.1.12, `npm ci` completed and `npm audit` reported zero vulnerabilities on 13 December 2026. The production dependency versions stayed unchanged. |
 | [Labelled evaluation](../tests/evals/harness.test.ts) | 9 fixtures and 2 harness checks passed. These 11 tests are included in the total above. |
 | Static checks and production build | Type checking, lint and the Next.js production build passed. |
@@ -40,7 +40,7 @@ npm run build
 
 ## Follow-up review · 14 December 2026
 
-The [price and intent suite](../tests/intake/round3.test.ts) adds 15 cases for revised and competing amounts, reply provenance, future phases, preferences, exclusions and matching MCP output. The [demo check](../scripts/verify-demo.mjs) plays the captioned pitch and then runs the sample without overwriting an existing draft. It verifies the $7,500 citation, three matching contact form excerpts, competing deposits, a 35% answer, a login revision and all five HTTP tool responses.
+The [price and intent suite](../tests/intake/round3.test.ts) covers 34 cases for revised and competing amounts, reply provenance, future phases, preferences, exclusions and matching MCP output. Regression checks keep deposit and cancellation options out of the project budget. They preserve the full wording of a price range and check that a later-phase item such as a calendar stays outside launch tasks even when it shares a sentence with a launch feature. The [demo check](../scripts/verify-demo.mjs) plays the captioned pitch and then runs the sample without overwriting an existing draft. It verifies the $7,500 citation, three matching contact form excerpts, competing deposits, a 35% answer, a login revision and all five HTTP tool responses.
 
 An earlier review added 13 regression cases across two suites.
 
@@ -105,7 +105,9 @@ These commands use the local production server with the configured provider and 
 
 ## Production verification
 
-The [application release](https://github.com/Adit-Jain-srm/BriefReady/commit/b0079a01c6263bbacb840fc0ecf84c5362d544de) was deployed to [Vercel](https://briefready-tan.vercel.app). In fresh Chrome profiles, desktop and mobile navigation passed with browser projects. The desktop check also opened the MCP guide.
+The [four-source demo and HTTP MCP release](https://github.com/Adit-Jain-srm/BriefReady/commit/695f30c09cab6b340ccd3ad59107bf77457afa22) passed the desktop and mobile demo, browser project navigation and the SDK checks over stdio and public HTTP. The pitch played in both viewports. The 34 English caption cues matched across the MP4, SRT and browser track. The closing QR code decoded at widths of 640, 1280 and 1920 pixels.
+
+The earlier [application release](https://github.com/Adit-Jain-srm/BriefReady/commit/b0079a01c6263bbacb840fc0ecf84c5362d544de) was deployed to [Vercel](https://briefready-tan.vercel.app). In fresh Chrome profiles, desktop and mobile navigation passed with browser projects. The desktop check also opened the MCP guide.
 
 The intake and commercial scenarios ran against the public URL with synthetic inputs and Azure proposals enabled. The four-source case returned 17 verified excerpts in that run. Both modes confirmed the $7,500 revision, preserved the disputed deposit and kept the dashboard open. The exact number of proposals can vary. Reloading preserved the 35% deposit and June 20 answer. The checks parsed the TXT, DOCX and PDF downloads.
 

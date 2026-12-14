@@ -32,7 +32,7 @@ Round 2 took a pasted request through analysis, clarification, an editable brief
 ### Additional fixes
 
 - The guided demo extracts the four files without touching a guest draft. The public MCP guide lets a visitor run all five tools.
-- Budget revisions preserve older quotes across pasted text, files and replies. A later phase, optional request or disputed price stays outside confirmed launch work.
+- Budget revisions preserve older quotes across pasted text, files and replies. Price ranges keep both endpoints. Alternative deposit and cancellation amounts stay separate from the project price. A later phase, optional request or disputed price stays outside confirmed launch work.
 
 - The engine handles negated removals and revised dates more carefully. A provisional choice between conflicting excerpts stays provisional until evidence supports it.
 - Repeating analysis on unchanged sources preserves applied answers. Criteria retain decisions when their evidence matches. A reviewer can reopen a decision.
@@ -79,7 +79,7 @@ The fingerprint covers the confirmed ledger. It excludes edited prose and commer
 
 ## Verification
 
-The 14 December review passed **327 tests across 47 files**, including 9 labelled fixtures and 2 evaluation harness checks. Regression tests cover disputed commercial terms, removal instructions, price changes, reply provenance and later phases. The 11 evaluation checks also passed separately. Strict lint, TypeScript and the Next.js production build passed on Node.js 24. The [test record](PROGRESS.md) lists commands, setup and expected results.
+The 14 December review passed **346 tests across 47 files**, including 9 labelled fixtures and 2 evaluation harness checks. Regression tests cover disputed commercial terms, removal instructions, price changes, reply provenance and later phases. The 11 evaluation checks also passed separately. Strict lint, TypeScript and the Next.js production build passed on Node.js 24. The [test record](PROGRESS.md) lists commands, setup and expected results.
 
 | Journey | Observed result |
 | --- | --- |
