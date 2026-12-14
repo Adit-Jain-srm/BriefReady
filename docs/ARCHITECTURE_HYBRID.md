@@ -14,18 +14,44 @@ The [public site](https://briefready-tan.vercel.app) runs on Vercel. It stores p
 
 ## Where data travels
 
+The web workspace and the five MCP tools share the same TypeScript rules. In the workspace, the server can also send masked text to a language model. Both paths check claims against the source before they can enter confirmed scope.
+
 ```mermaid
 flowchart TD
-    Input["Files and messages"] -->|Extract text in browser| UI["React workspace"]
-    UI <-->|Save and reopen| Storage["Browser storage"]
-    UI <-->|JSON, events and exports| API
-    Client["MCP client"] <-->|Streamable HTTP| MCP
-    subgraph Server["Next.js on Vercel"]
-        API["Analysis and review API"] <--> Core["TypeScript engine"]
-        MCP["Public MCP route"] <-->|Rules only| Core
-    end
-    API <-.->|Masked text and proposals| Model["Optional language model"]
+    accTitle: BriefReady data flow
+    accDescr: The workspace and read-only MCP tools share evidence checks. Reviewers approve scope changes in the workspace. An MCP client can read a private project only through local stdio with an owner grant.
+
+    Files["PDF, DOCX and images"] -->|Browser extraction and English OCR| UI["React workspace"]
+    Paste["Pasted request"] --> UI
+    UI <-->|Guest autosave| Web["localStorage"]
+    UI <-->|JSON, SSE and exports| API["Next.js API on Vercel"]
+
+    Client["MCP client"] <-->|Streamable HTTP or local stdio| MCP["Five read-only tools"]
+    API -->|Text and page details| Rules["Shared TypeScript rules"]
+    MCP -->|Text only| Rules
+
+    API -.->|Masked text| Model["Optional language model"]
+    Model -.->|Proposals| Verify["Verify quotes, offsets and intent"]
+    Rules --> Verify
+    Verify --> Ledger["Reconcile claims and retain earlier quotes"]
+
+    Ledger <-->|Questions and client replies| Radar["Scope gaps and nine commercial checks"]
+    Ledger --> Compare["Compare scope and check fingerprint"]
+    Ledger --> Brief["Brief, exports and confirmed tasks"]
+
+    Compare -->|Reviewer approval| Save["Named project"]
+    Brief -->|Save edits| Save
+    Save <-->|Public site| Browser[("IndexedDB")]
+    Save <-->|Private local setup| Private[("Clerk and SQLite")]
+    Private -.->|Owner grants access| Read["Read one saved version via local stdio"]
+
+    classDef key fill:#18553c,stroke:#529e78,color:#fff
+    class UI,Ledger key
 ```
+
+BriefReady checks each reply against the question it answers. **Only the reviewer can adopt a scope change.** The [public MCP endpoint](#mcp-transport) accepts text only. An owner can grant a local assistant read access to [one private project version](#private-projects-and-mcp).
+
+See the [README repository map](../README.md#architecture-and-repository-map) for the code behind each step.
 
 ### Components and infrastructure
 
